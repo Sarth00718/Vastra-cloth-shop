@@ -94,16 +94,8 @@ function Order() {
     <div className="w-full min-h-screen pb-28 md:pb-12 px-4 md:px-8">
       <div className="max-w-4xl mx-auto">
         {/* Header */}
-        <div className="pt-24 pb-6 flex items-center justify-between">
+        <div className="pt-24 pb-6">
           <Titles text1="MY" text2="ORDERS" />
-          <button
-            onClick={loadOrders}
-            disabled={loading}
-            className="flex items-center gap-2 text-slate-400 hover:text-white text-sm transition-colors cursor-pointer"
-          >
-            <LuRefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
         </div>
 
         {/* Orders */}
