@@ -30,16 +30,18 @@ export function Title({ children }) {
     </h2>
   );
 }
-export function Panel({ close, children }) {
+export function Panel({ close, children, label, initialFocus }) {
   const ref = useRef();
   useEffect(() => {
     const el = ref.current;
     el.showModal();
+    initialFocus?.current?.focus();
     return () => el.close();
-  }, []);
+  }, [initialFocus]);
   return (
     <dialog
       ref={ref}
+      aria-label={label}
       onCancel={close}
       onClick={(e) => {
         if (e.target === ref.current) close();

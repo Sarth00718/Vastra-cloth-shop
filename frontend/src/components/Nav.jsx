@@ -1,6 +1,6 @@
 import { productService } from "../services/productService";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import {
   LuSearch,
   LuHeart,
@@ -8,6 +8,7 @@ import {
   LuUserRound,
   LuMenu,
   LuArrowRight,
+  LuX,
 } from "react-icons/lu";
 import { shopDataContext } from "../context/ShopContext";
 import { userDataContext } from "../context/UserContext";
@@ -15,13 +16,16 @@ import { authDataContext } from "../context/AuthContext";
 import { Lotus, Panel, collection } from "../boutique/UI";
 import { preview, small, money } from "../boutique/catalog";
 export default function Nav() {
-  const { getCardCount, wishlist, products } = useContext(shopDataContext);
+  const { getCardCount, wishlist, products, productsLoading } =
+    useContext(shopDataContext);
   const { user, setUser } = useContext(userDataContext);
   const { logoutUser } = useContext(authDataContext);
   const [panel, open] = useState(""),
     [q, setQ] = useState("");
   const loc = useLocation(),
     go = useNavigate();
+  const searchInput = useRef(null);
+  const query = q.trim();
   useEffect(() => {
     open("");
     setQ("");
@@ -29,7 +33,7 @@ export default function Nav() {
   }, [loc.pathname, loc.search]);
   const [results, setResults] = useState(null);
   useEffect(() => {
-    if (preview || panel !== "Search" || !q.trim()) {
+    if (preview || panel !== "Search" || !query) {
       setResults(null);
       return;
     }
@@ -37,16 +41,27 @@ export default function Nav() {
     const timer = setTimeout(
       () =>
         productService
-          .getProducts({ q, limit: 5 }, controller.signal)
-          .then((r) => setResults(r.products))
-          .catch(() => {}),
+          .getProducts({ q: query, limit: 5 }, controller.signal)
+          .then(({ products }) => setResults({ query, products }))
+          .catch(() => {
+            if (!controller.signal.aborted) setResults({ query, error: true });
+          }),
       280,
     );
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [panel, q]);
+  }, [panel, query]);
+  const remote = results?.query === query ? results : null;
+  const searching = query && !preview ? !remote : productsLoading;
+  const suggestions =
+    panel !== "Search"
+      ? []
+      : (
+          remote?.products ??
+          (query ? products.filter((p) => matches(p, query)) : products)
+        ).slice(0, 5);
   const menu = [
     "Women",
     "Men",
@@ -95,8 +110,11 @@ export default function Nav() {
         </div>
       </header>
       {panel && (
-        <Panel close={() => open("")}>
-          <h2>{panel}</h2>
+        <Panel label={panel} initialFocus={searchInput} close={() => open("")}>
+          <h2>
+            {panel === "Search" && <Lotus />}
+            {panel}
+          </h2>
           {panel === "Browse" && (
             <div className="stack">
               {menu}
@@ -141,37 +159,78 @@ export default function Nav() {
             <>
               <form
                 className="finder"
+                role="search"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  go(collection(q.trim()));
+                  open("");
+                  go(collection(query));
                 }}
               >
+                <LuSearch aria-hidden="true" />
                 <input
-                  autoFocus
+                  ref={searchInput}
+                  enterKeyHint="search"
                   aria-label="Search looks"
                   value={q}
-                  placeholder="Try red lehenga or ivory"
+                  placeholder="Style or colour"
                   onChange={(e) => setQ(e.target.value)}
                 />
-                <button aria-label="Show results">
+                {q && (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => {
+                      setQ("");
+                      searchInput.current.focus();
+                    }}
+                  >
+                    <LuX />
+                  </button>
+                )}
+                <button type="submit" aria-label="Show results">
                   <LuArrowRight />
                 </button>
               </form>
-              {(results || products.filter((p) => matches(p, q)))
-                .slice(0, 5)
-                .map((p) => (
+              <div className="search-summary">
+                <span className="kicker" role="status">
+                  {searching
+                    ? "Searching…"
+                    : query
+                      ? "Results"
+                      : "Suggested pieces"}
+                </span>
+                <Link to={collection(query)} onClick={() => open("")}>
+                  View all <LuArrowRight />
+                </Link>
+              </div>
+              <div className="search-results">
+                {suggestions.map((p) => (
                   <Link
                     className="result"
                     key={p._id}
                     to={"/productdetails/" + p._id}
+                    onClick={() => open("")}
                   >
                     <img src={small(p.image1)} alt="" />
-                    {p.name} <b>{money(p.price)}</b>
+                    <span>
+                      {p.name}
+                      <small>
+                        {[p.subCategory, p.color].filter(Boolean).join(" · ")}
+                      </small>
+                    </span>
+                    <b>{money(p.price)}</b>
                   </Link>
                 ))}
-              {!(results || products.filter((p) => matches(p, q))).length && (
-                <p>No matching pieces. Try another colour or style.</p>
-              )}
+                {!searching && !suggestions.length && (
+                  <p role="status">
+                    {remote?.error
+                      ? "Search is unavailable. Please try again."
+                      : query
+                        ? "No matching pieces. Try another colour or style."
+                        : "Try searching for sarees, kurtas or lehengas."}
+                  </p>
+                )}
+              </div>
             </>
           )}
         </Panel>

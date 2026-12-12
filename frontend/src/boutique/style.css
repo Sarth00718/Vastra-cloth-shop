@@ -554,23 +554,142 @@ dialog::backdrop {
   gap: 12px;
   justify-items: start;
 }
+dialog:has(.finder) {
+  width: min(94%, 600px);
+  margin-top: clamp(12px, 50dvh - 350px, 15dvh);
+  border-top: 3px solid var(--gold);
+  box-shadow: 0 18px 60px #21090940;
+}
+.inside:has(.finder) {
+  --inset: clamp(16px, 5vw, 32px);
+  padding: var(--inset);
+  display: flex;
+  flex-direction: column;
+  max-height: calc(90dvh - 3px);
+}
+.inside:has(.finder) h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--wine);
+  line-height: 40px;
+  margin-bottom: 20px;
+}
+.inside:has(.finder) h2 svg {
+  width: 32px;
+  color: #aa803e;
+}
+.inside:has(.finder) .close {
+  top: var(--inset);
+  right: var(--inset);
+}
 .finder {
-  border-bottom: 1px solid;
-  padding-bottom: 12px;
+  background: white;
+  border: 1px solid #b8a28c;
+  color: var(--wine);
+  padding: 4px 4px 4px 14px;
+  flex: none;
+}
+.finder:focus-within {
+  border-color: var(--wine);
+  box-shadow: 0 0 0 2px #bd945042;
+}
+.finder svg {
+  width: 20px;
+  height: 20px;
 }
 .finder input {
   flex: 1;
   min-width: 0;
+  padding-inline: 10px;
+  font-size: 16px;
+  color: #30231e;
+  outline: none;
+}
+.finder input::placeholder {
+  color: #766458;
+  font-size: 14px;
+}
+.finder button {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+}
+.finder button[type="submit"] {
+  background: var(--wine);
+  color: white;
+}
+.finder button:hover {
+  background: #dfbc80;
+  color: #321413;
+}
+.search-summary,
+.search-summary a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.search-summary {
+  justify-content: space-between;
+  margin: 18px 0 4px;
+  color: #745732;
+}
+.search-summary a {
+  color: var(--wine);
+  font-size: 13px;
+  font-weight: 600;
+  padding-block: 6px;
+}
+.search-summary a:hover {
+  text-decoration: underline;
+}
+.search-results {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--line);
+}
+.search-results p {
+  padding: 24px 0 12px;
+  color: #69574d;
+  font-size: 14px;
 }
 .result {
-  gap: 15px;
+  gap: clamp(10px, 3vw, 18px);
   font-size: 14px;
-  margin-top: 16px;
+  font-weight: 600;
+  padding: 11px 10px 11px 0;
+}
+.result + .result {
+  border-top: 1px solid var(--line);
+}
+.result:is(:hover, :focus-visible),
+.inside:has(.finder) .close:hover {
+  background: #f6eddd;
+  outline-offset: -2px;
 }
 .result img {
-  width: 50px;
-  height: 64px;
+  width: clamp(46px, 12vw, 56px);
+  aspect-ratio: 4/5;
+  flex: none;
   object-fit: cover;
+  object-position: center 25%;
+}
+.result span {
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+.result small {
+  display: block;
+  margin-top: 4px;
+  color: #69574d;
+  font-weight: 400;
+  font-size: 12px;
+}
+.result b {
+  color: var(--wine);
+  white-space: nowrap;
+  font-weight: 600;
 }
 dialog:has(.enlarge) {
   width: min(95vw, 1050px);
