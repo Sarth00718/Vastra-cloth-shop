@@ -5,7 +5,7 @@ import toast from "react-hot-toast";
 export const authDataContext = createContext();
 
 function AuthContext({ children }) {
-    const serverurl = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:5001' : 'http://vastra-backend-env.eba-ipgmtvpc.us-east-1.elasticbeanstalk.com');
+    const serverurl = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:5001' : window.location.origin);
     const [authLoading, setAuthLoading] = useState(false);
 
     const loginUser = async (email, password) => {
@@ -42,18 +42,14 @@ function AuthContext({ children }) {
         }
     };
 
-    const googleLoginUser = async (name, email, googleId) => {
+    const googleLoginUser = async (credentials) => {
         setAuthLoading(true);
         try {
-            const data = await authService.googleLogin({ name, email, googleId });
+            const data = await authService.googleLogin(credentials);
             if (data.token) {
                 localStorage.setItem("token", data.token);
             }
             return data;
-        } catch (error) {
-            const errorMsg = error?.response?.data?.message || error?.response?.data?.msg || "Google login failed.";
-            toast.error(errorMsg);
-            throw error;
         } finally {
             setAuthLoading(false);
         }

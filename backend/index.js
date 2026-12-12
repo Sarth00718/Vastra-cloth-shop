@@ -1,3 +1,4 @@
+import { paymentWebhook } from './controllers/orderController.js';
 import express from 'express';
 import dotenv from 'dotenv';
 import connectDB from './config/db.js';
@@ -16,41 +17,23 @@ import { globalErrorHandler } from './middlewares/errorHandler.js';
 dotenv.config();
 
 const app = express();
-const PORT = process.env.PORT || 5001;
+const PORT = process.env.PORT || 5000;
 
 // ─── CORS ────────────────────────────────────────────────────────────────────
-const allowedOrigins = [
-  'https://vastra-cloth-shop-frontend.vercel.app',
-  'https://vastra-cloth-shop-oirs.vercel.app',
-  'http://localhost:5173',
-  'http://localhost:5174',
-  'http://localhost:5175',
-  'http://127.0.0.1:5173',
-  'http://127.0.0.1:5174',
-  'http://127.0.0.1:5175',
-  'http://vastra-shop-frontend-665651551502.s3-website-us-east-1.amazonaws.com',
+const allowedOrigins = new Set([
   process.env.FRONTEND_URL,
-].filter(Boolean);
-
+  ...(process.env.NODE_ENV === 'production' ? [] :
+    [5173, 5174, 5175].flatMap(port => ['http://localhost:' + port, 'http://127.0.0.1:' + port]))
+].filter(Boolean));
 app.use(cors({
-  origin: (origin, callback) => {
-    if (!origin) return callback(null, true);
-    if (
-      allowedOrigins.includes(origin) ||
-      origin.includes('s3-website') ||
-      origin.endsWith('.amazonaws.com') ||
-      origin.includes('vercel.app')
-    ) {
-      return callback(null, true);
-    }
-    return callback(null, true);
-  },
+  origin: (origin, callback) => callback(null, !origin || allowedOrigins.has(origin)),
   credentials: true,
 }));
 
 // ─── MIDDLEWARE ─────────────────────────────────────────────────────────────--
 app.use(cookieParser());
 app.use(express.urlencoded({ extended: true }));
+app.post('/api/order/webhook', express.raw({ type: 'application/json' }), paymentWebhook);
 app.use(express.json());
 
 // ─── HEALTH CHECK ─────────────────────────────────────────────────────────────

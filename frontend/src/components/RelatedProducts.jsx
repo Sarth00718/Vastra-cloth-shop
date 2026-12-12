@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from 'react';
+ import React, { useContext, useEffect, useState } from 'react';
 import { shopDataContext } from '../context/ShopContext';
 import Card from './Card';
 import Titles from './Titles';

@@ -1,0 +1,71 @@
+/* Also linked in index.html so the first paint works before React starts. */
+.vastra-splash,
+.vastra-section {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.85rem;
+}
+.vastra-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  background: radial-gradient(ellipse at center, #fffdf8, var(--paper, #fcf9f3) 58%, #f7efdf);
+  color: var(--wine, #641f2b);
+}
+.vastra-splash > span {
+  font: 500 clamp(2.25rem, 6vw, 3.5rem)/1.1 var(--serif, "Cormorant Garamond", Georgia, serif);
+  letter-spacing: .19em;
+  padding-left: .19em;
+}
+.vastra-splash::before,
+.vastra-section::before {
+  content: "";
+  width: clamp(5.75rem, 14vw, 8rem);
+  aspect-ratio: 144 / 110;
+  background: center / contain no-repeat url("/vastra-bloom.svg");
+}
+.vastra-splash::after {
+  content: "";
+  margin-top: .55rem;
+  width: clamp(9rem, 25vw, 14rem);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #e1c68b 30%, #996122 50%, #e1c68b 70%, transparent);
+}
+.vastra-section {
+  min-height: clamp(11rem, 32vh, 22rem);
+  font: 500 1.4rem/1.25 var(--serif);
+  color: var(--wine);
+}
+.vastra-section::before {
+  width: 4.5rem;
+}
+.vastra-inline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55em;
+  vertical-align: middle;
+}
+.vastra-inline svg {
+  width: 1.6em;
+  height: 1.35em;
+  stroke-width: 3;
+  transform-origin: 50% 85%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .vastra-splash::after {
+    animation: vastra-thread 2.8s ease-in-out infinite;
+  }
+  .vastra-inline svg {
+    animation: vastra-pulse 1.5s ease-in-out infinite;
+  }
+}
+@keyframes vastra-thread {
+  0%, 100% { transform: scaleX(.38); opacity: .55; }
+  50%, 60% { transform: scaleX(1); opacity: 1; }
+}
+@keyframes vastra-pulse {
+  0%, 100% { transform: scaleX(.65) scaleY(.84); opacity: .6; }
+  50% { transform: scale(1); opacity: 1; }
+}

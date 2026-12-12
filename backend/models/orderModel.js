@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 
 const orderScheme = new mongoose.Schema({
+    gatewayOrder: { type:String, index:true }, paymentId:String,
     userId: {
         type: String,
         required: true

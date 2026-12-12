@@ -1,24 +1,35 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import toast from 'react-hot-toast';
-import { userDataContext } from './UserContext';
-import { productService } from '../services/productService';
-import { cartService } from '../services/cartService';
-import { wishlistService } from '../services/wishlistService';
-import api from '../services/api';
+import { useLocation } from "react-router-dom";
+import { preview, looks } from "../boutique/catalog";
+const guestKey = preview ? "vastra_lookbook_bag" : "vastra_guest_cart";
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+} from "react";
+import toast from "react-hot-toast";
+import { userDataContext } from "./UserContext";
+import { productService } from "../services/productService";
+import { cartService } from "../services/cartService";
+import { wishlistService } from "../services/wishlistService";
 
 // ─── CONSTANTS ────────────────────────────────────────────────────────────────
-const SHOP_CONFIG = { name: 'Vastra', currency: '₹', deliveryFee: 10 };
+const SHOP_CONFIG = { name: "Vastra", currency: "₹", deliveryFee: 10 };
 
 const CATEGORIES = [
-  { name: 'Men', subcategories: ['Topwear', 'Bottomwear', 'Winterwear'] },
-  { name: 'Women', subcategories: ['Topwear', 'Bottomwear', 'Winterwear'] },
-  { name: 'Kids', subcategories: ['Topwear', 'Bottomwear', 'Winterwear'] },
+  { name: "Men", subcategories: ["Sarees","Lehengas","Kurtas","Kurta sets","Sherwanis","Jackets"] },
+  { name: "Women", subcategories: ["Sarees","Lehengas","Kurtas","Kurta sets","Sherwanis","Jackets"] },
+  { name: "Kids", subcategories: ["Sarees","Lehengas","Kurtas","Kurta sets","Sherwanis","Jackets"] },
 ];
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
 const getCartCount = (cartItem) => {
   return Object.values(cartItem || {}).reduce((total, sizes) => {
-    return total + Object.values(sizes || {}).reduce((s, qty) => s + (qty > 0 ? qty : 0), 0);
+    return (
+      total +
+      Object.values(sizes || {}).reduce((s, qty) => s + (qty > 0 ? qty : 0), 0)
+    );
   }, 0);
 };
 
@@ -26,7 +37,13 @@ const calculateCartTotal = (cartItem, products) => {
   return Object.entries(cartItem || {}).reduce((total, [productId, sizes]) => {
     const product = (products || []).find((p) => p._id === productId);
     if (!product) return total;
-    return total + Object.values(sizes || {}).reduce((s, qty) => s + (qty > 0 ? product.price * qty : 0), 0);
+    return (
+      total +
+      Object.values(sizes || {}).reduce(
+        (s, qty) => s + (qty > 0 ? product.price * qty : 0),
+        0,
+      )
+    );
   }, 0);
 };
 
@@ -39,13 +56,13 @@ function ShopContext({ children }) {
   const [products, setProducts] = useState([]);
   const [cartItem, setCartItem] = useState(() => {
     try {
-      const saved = localStorage.getItem('vastra_guest_cart');
+      const saved = localStorage.getItem(guestKey);
       return saved ? JSON.parse(saved) : {};
     } catch {
       return {};
     }
   });
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState("");
   const [showSearch, setShowSearch] = useState(false);
   const [wishlist, setWishlist] = useState([]);
   const [recentlyViewed, setRecentlyViewed] = useState([]);
@@ -55,10 +72,12 @@ function ShopContext({ children }) {
   const getProducts = useCallback(async () => {
     setProductsLoading(true);
     try {
-      const result = await productService.getProducts();
+      const result = preview
+        ? { products: looks }
+        : await productService.getProducts();
       setProducts(result.products);
     } catch (error) {
-      console.error('Error fetching products:', error);
+      console.error("Error fetching products:", error);
     } finally {
       setProductsLoading(false);
     }
@@ -85,13 +104,15 @@ function ShopContext({ children }) {
       try {
         await cartService.addToCart(itemId, size);
       } catch (error) {
-        console.error('Error adding to cart:', error);
+        setCartItem(cartItem);
+        toast.error("Bag could not be updated");
+        throw error;
       }
     } else {
       try {
-        localStorage.setItem('vastra_guest_cart', JSON.stringify(cartData));
+        localStorage.setItem(guestKey, JSON.stringify(cartData));
       } catch (error) {
-        console.error('Error saving guest cart:', error);
+        console.error("Error saving guest cart:", error);
       }
     }
   };
@@ -112,13 +133,15 @@ function ShopContext({ children }) {
       try {
         await cartService.updateCart(itemId, size, quantity);
       } catch (error) {
-        console.error('Error updating quantity:', error);
+        setCartItem(cartItem);
+        toast.error("Bag could not be updated");
+        throw error;
       }
     } else {
       try {
-        localStorage.setItem('vastra_guest_cart', JSON.stringify(cartData));
+        localStorage.setItem(guestKey, JSON.stringify(cartData));
       } catch (error) {
-        console.error('Error saving guest cart:', error);
+        console.error("Error saving guest cart:", error);
       }
     }
   };
@@ -128,10 +151,10 @@ function ShopContext({ children }) {
       const serverCart = await cartService.getCart();
       let guestCart = {};
       try {
-        const saved = localStorage.getItem('vastra_guest_cart');
+        const saved = localStorage.getItem(guestKey);
         if (saved) guestCart = JSON.parse(saved);
       } catch (e) {
-        console.error('Error reading guest cart:', e);
+        console.error("Error reading guest cart:", e);
       }
 
       const mergedCart = structuredClone(serverCart || {});
@@ -149,7 +172,10 @@ function ShopContext({ children }) {
               try {
                 await cartService.updateCart(itemId, size, newQty);
               } catch (err) {
-                console.error(`Error syncing cart item ${itemId} (${size}):`, err);
+                console.error(
+                  `Error syncing cart item ${itemId} (${size}):`,
+                  err,
+                );
               }
             }
           }
@@ -157,14 +183,14 @@ function ShopContext({ children }) {
             delete mergedCart[itemId];
           }
         }
-        localStorage.removeItem('vastra_guest_cart');
+        localStorage.removeItem(guestKey);
       }
 
       setCartItem(mergedCart);
     } catch (error) {
-      console.error('Error fetching user cart:', error);
+      console.error("Error fetching user cart:", error);
       try {
-        const saved = localStorage.getItem('vastra_guest_cart');
+        const saved = localStorage.getItem(guestKey);
         if (saved) setCartItem(JSON.parse(saved));
       } catch {
         // ignore
@@ -177,7 +203,7 @@ function ShopContext({ children }) {
       const result = await cartService.getCart();
       setCartItem(result);
     } catch (error) {
-      console.error('Error fetching cart:', error);
+      console.error("Error fetching cart:", error);
     }
   }, []);
 
@@ -187,20 +213,26 @@ function ShopContext({ children }) {
       const result = await wishlistService.getWishlist();
       setWishlist(result.wishlist || []);
     } catch (error) {
-      console.error('Error fetching wishlist:', error);
+      console.error("Error fetching wishlist:", error);
     }
   }, []);
 
   const toggleWishlist = async (productId) => {
     if (!user) {
-      toast.error('Please log in to save items to your wishlist');
+      const next = wishlist.includes(productId)
+        ? wishlist.filter((x) => x !== productId)
+        : [...wishlist, productId];
+      localStorage.setItem("vastra_saved_" + preview, JSON.stringify(next));
+      setWishlist(next);
       return;
     }
 
     const isWishlisted = wishlist.includes(productId);
     // Optimistic update
     setWishlist((prev) =>
-      isWishlisted ? prev.filter((id) => id !== productId) : [...prev, productId]
+      isWishlisted
+        ? prev.filter((id) => id !== productId)
+        : [...prev, productId],
     );
     try {
       const result = await wishlistService.toggleWishlist(productId);
@@ -209,7 +241,9 @@ function ShopContext({ children }) {
     } catch (error) {
       // Revert on failure
       setWishlist((prev) =>
-        isWishlisted ? [...prev, productId] : prev.filter((id) => id !== productId)
+        isWishlisted
+          ? [...prev, productId]
+          : prev.filter((id) => id !== productId),
       );
       throw error;
     }
@@ -225,9 +259,15 @@ function ShopContext({ children }) {
       syncAndLoadUserCart();
       getUserWishlist();
     } else {
-      setWishlist([]);
       try {
-        const saved = localStorage.getItem('vastra_guest_cart');
+        setWishlist(
+          JSON.parse(localStorage.getItem("vastra_saved_" + preview) || "[]"),
+        );
+      } catch {
+        setWishlist([]);
+      }
+      try {
+        const saved = localStorage.getItem(guestKey);
         setCartItem(saved ? JSON.parse(saved) : {});
       } catch {
         setCartItem({});
@@ -235,6 +275,31 @@ function ShopContext({ children }) {
     }
   }, [user, syncAndLoadUserCart, getUserWishlist]);
 
+  const location = useLocation();
+  const selected = location.pathname.startsWith("/productdetails/")
+    ? location.pathname.split("/").pop()
+    : null;
+  const ids = [selected, ...Object.keys(cartItem), ...wishlist]
+    .filter((id) => id && !products.some((p) => p._id === id))
+    .sort()
+    .join(",");
+  useEffect(() => {
+    if (preview || !ids || productsLoading) return;
+    const controller = new AbortController();
+    productService
+      .getProducts({ ids, limit: 200 }, controller.signal)
+      .then((result) => {
+        if (result.products.length)
+          setProducts((prev) => [
+            ...prev,
+            ...result.products.filter(
+              (x) => !prev.some((p) => p._id === x._id),
+            ),
+          ]);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [ids, productsLoading]);
   // ─── VALUE ───────────────────────────────────────────────────────────────────
   const value = {
     shopName: SHOP_CONFIG.name,
@@ -262,7 +327,11 @@ function ShopContext({ children }) {
     addToRecentlyViewed,
   };
 
-  return <shopDataContext.Provider value={value}>{children}</shopDataContext.Provider>;
+  return (
+    <shopDataContext.Provider value={value}>
+      {children}
+    </shopDataContext.Provider>
+  );
 }
 
 export default ShopContext;

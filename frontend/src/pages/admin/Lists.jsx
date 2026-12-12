@@ -1,19 +1,28 @@
-import { useState, useEffect, useContext, useMemo, useRef } from 'react';
-import AdminLayout from '../../components/admin/AdminLayout';
-import axios from 'axios';
-import { authDataContext } from '../../context/AuthContext';
-import toast from 'react-hot-toast';
-import { motion } from 'framer-motion';
-import { LuSearch, LuTrash2, LuStar, LuLayoutGrid, LuList, LuPackageX, LuCircleCheck } from 'react-icons/lu';
+import adminApi from "../../services/admin/adminApi";
+import { useState, useEffect, useContext, useMemo, useRef } from "react";
+import AdminLayout from "../../components/admin/AdminLayout";
+import axios from "axios";
+import { authDataContext } from "../../context/AuthContext";
+import toast from "react-hot-toast";
+import { motion } from "framer-motion";
+import {
+  LuSearch,
+  LuTrash2,
+  LuStar,
+  LuLayoutGrid,
+  LuList,
+  LuPackageX,
+  LuCircleCheck,
+} from "react-icons/lu";
 
 const BATCH_SIZE = 12;
 
 function Lists() {
   const [list, setList] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('All');
-  const [viewMode, setViewMode] = useState('grid');
+  const [search, setSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("All");
+  const [viewMode, setViewMode] = useState("grid");
   const [visibleCount, setVisibleCount] = useState(BATCH_SIZE);
   const [removing, setRemoving] = useState(null);
   const loaderRef = useRef(null);
@@ -24,19 +33,54 @@ function Lists() {
     try {
       const response = await axios.get(`${serverurl}/api/product/list`, {
         params: { limit: 500 },
-        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
+        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
       });
       const products = response.data.data || response.data.products || [];
       setList(products);
     } catch (_error) {
-      toast.error('Failed to fetch products.');
+      toast.error("Failed to fetch products.");
     } finally {
       setLoading(false);
     }
   };
 
+  function stockControl(item) {
+    return (
+      <form
+        className="flex items-center gap-2 py-2 text-xs"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const stock = Number(e.currentTarget.elements.stock.value);
+          if (!Number.isSafeInteger(stock) || stock < 0) return;
+          try {
+            await adminApi.put("/api/product/" + item._id, { stock });
+            setList((prev) =>
+              prev.map((p) => (p._id === item._id ? { ...p, stock } : p)),
+            );
+            toast.success("Stock saved");
+          } catch {
+            toast.error("Could not update stock");
+          }
+        }}
+      >
+        <label>
+          Stock{" "}
+          <input
+            name="stock"
+            aria-label={"Stock for " + item.name}
+            className="bg-slate-800 w-16 rounded p-1"
+            type="number"
+            min="0"
+            required
+            defaultValue={item.stock}
+          />
+        </label>
+        <button className="underline">Save</button>
+      </form>
+    );
+  }
   const removeProduct = async (id) => {
-    if (!confirm('Remove this product? This cannot be undone.')) return;
+    if (!confirm("Remove this product? This cannot be undone.")) return;
     setRemoving(id);
     try {
       await axios.post(
@@ -44,26 +88,32 @@ function Lists() {
         {},
         {
           withCredentials: true,
-          headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
-        }
+          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+        },
       );
-      setList(prev => prev.filter(p => p._id !== id));
-      toast.success('Product removed successfully!');
+      setList((prev) => prev.filter((p) => p._id !== id));
+      toast.success("Product removed successfully!");
     } catch {
-      toast.error('Failed to remove product.');
+      toast.error("Failed to remove product.");
     } finally {
       setRemoving(null);
     }
   };
 
-  useEffect(() => { fetchList(); }, []);
+  useEffect(() => {
+    fetchList();
+  }, []);
 
-  const categories = ['All', ...new Set(list.map(p => p.category))];
+  const categories = ["All", ...new Set(list.map((p) => p.category))];
 
   const filteredList = useMemo(() => {
     let result = list;
-    if (categoryFilter !== 'All') result = result.filter(p => p.category === categoryFilter);
-    if (search) result = result.filter(p => p.name.toLowerCase().includes(search.toLowerCase()));
+    if (categoryFilter !== "All")
+      result = result.filter((p) => p.category === categoryFilter);
+    if (search)
+      result = result.filter((p) =>
+        p.name.toLowerCase().includes(search.toLowerCase()),
+      );
     return result;
   }, [list, search, categoryFilter]);
 
@@ -85,10 +135,12 @@ function Lists() {
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0]?.isIntersecting) {
-          setVisibleCount((prev) => Math.min(prev + BATCH_SIZE, filteredList.length));
+          setVisibleCount((prev) =>
+            Math.min(prev + BATCH_SIZE, filteredList.length),
+          );
         }
       },
-      { threshold: 0.1, rootMargin: '200px' }
+      { threshold: 0.1, rootMargin: "200px" },
     );
 
     const currentTarget = loaderRef.current;
@@ -109,20 +161,24 @@ function Lists() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-            Product <span className="bg-gradient-to-r from-blue-400 to-cyan-300 bg-clip-text text-transparent">Catalog</span>
+            Product{" "}
+            <span className="bg-gradient-to-r from-blue-400 to-cyan-300 bg-clip-text text-transparent">
+              Catalog
+            </span>
           </h1>
           <p className="text-slate-400 text-sm mt-1">
-            Showing {displayedProducts.length} of {filteredList.length} products (Total in catalog: {list.length}).
+            Showing {displayedProducts.length} of {filteredList.length} products
+            (Total in catalog: {list.length}).
           </p>
         </div>
         <div className="flex items-center gap-2 self-start sm:self-auto">
           <button
             type="button"
-            onClick={() => setViewMode('grid')}
+            onClick={() => setViewMode("grid")}
             className={`p-2.5 rounded-xl transition-all cursor-pointer ${
-              viewMode === 'grid' 
-                ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' 
-                : 'bg-slate-800/80 text-slate-400 hover:text-white border border-slate-700/80'
+              viewMode === "grid"
+                ? "bg-blue-600 text-white shadow-md shadow-blue-600/30"
+                : "bg-slate-800/80 text-slate-400 hover:text-white border border-slate-700/80"
             }`}
             title="Grid view"
           >
@@ -130,11 +186,11 @@ function Lists() {
           </button>
           <button
             type="button"
-            onClick={() => setViewMode('table')}
+            onClick={() => setViewMode("table")}
             className={`p-2.5 rounded-xl transition-all cursor-pointer ${
-              viewMode === 'table' 
-                ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' 
-                : 'bg-slate-800/80 text-slate-400 hover:text-white border border-slate-700/80'
+              viewMode === "table"
+                ? "bg-blue-600 text-white shadow-md shadow-blue-600/30"
+                : "bg-slate-800/80 text-slate-400 hover:text-white border border-slate-700/80"
             }`}
             title="Table view"
           >
@@ -151,20 +207,20 @@ function Lists() {
             type="text"
             placeholder="Search products by title..."
             value={search}
-            onChange={e => setSearch(e.target.value)}
+            onChange={(e) => setSearch(e.target.value)}
             className="w-full bg-slate-800/80 border border-slate-700/80 text-slate-200 pl-11 pr-4 py-2.5 rounded-xl text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 placeholder-slate-500 transition-all"
           />
         </div>
         <div className="flex gap-2 flex-wrap items-center">
-          {categories.map(cat => (
+          {categories.map((cat) => (
             <button
               key={cat}
               type="button"
               onClick={() => setCategoryFilter(cat)}
               className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                 categoryFilter === cat
-                  ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                  : 'bg-slate-800/80 text-slate-400 hover:text-white border border-slate-700/80'
+                  ? "bg-blue-600 text-white shadow-md shadow-blue-600/30"
+                  : "bg-slate-800/80 text-slate-400 hover:text-white border border-slate-700/80"
               }`}
             >
               {cat}
@@ -177,7 +233,10 @@ function Lists() {
       {loading ? (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
           {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="h-64 bg-slate-800/40 border border-slate-700/40 rounded-2xl animate-pulse" />
+            <div
+              key={i}
+              className="h-64 bg-slate-800/40 border border-slate-700/40 rounded-2xl animate-pulse"
+            />
           ))}
         </div>
       ) : displayedProducts.length === 0 ? (
@@ -185,10 +244,14 @@ function Lists() {
           <div className="w-16 h-16 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400">
             <LuPackageX className="w-8 h-8 stroke-[1.75]" />
           </div>
-          <p className="text-slate-200 font-semibold text-base">No products found</p>
-          <p className="text-slate-500 text-sm">Try adjusting your category filter or search keywords</p>
+          <p className="text-slate-200 font-semibold text-base">
+            No products found
+          </p>
+          <p className="text-slate-500 text-sm">
+            Try adjusting your category filter or search keywords
+          </p>
         </div>
-      ) : viewMode === 'grid' ? (
+      ) : viewMode === "grid" ? (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
           {displayedProducts.map((item, i) => (
             <motion.div
@@ -206,7 +269,8 @@ function Lists() {
                 />
                 {item.bestseller && (
                   <span className="absolute top-2.5 left-2.5 flex items-center gap-1 text-[10px] font-bold text-yellow-300 bg-yellow-500/20 border border-yellow-500/30 px-2 py-0.5 rounded-full backdrop-blur-md">
-                    <LuStar className="w-3 h-3 text-yellow-400 fill-yellow-400" /> Bestseller
+                    <LuStar className="w-3 h-3 text-yellow-400 fill-yellow-400" />{" "}
+                    Bestseller
                   </span>
                 )}
                 <button
@@ -216,22 +280,35 @@ function Lists() {
                   className="absolute top-2.5 right-2.5 w-8 h-8 bg-slate-900/80 hover:bg-red-500 border border-slate-700 hover:border-red-500 text-slate-300 hover:text-white rounded-lg flex items-center justify-center transition-all opacity-0 group-hover:opacity-100 cursor-pointer shadow-md"
                   title="Delete Product"
                 >
-                  {removing === item._id
-                    ? <div className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    : <LuTrash2 className="w-4 h-4" />
-                  }
+                  {removing === item._id ? (
+                    <div className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  ) : (
+                    <LuTrash2 className="w-4 h-4" />
+                  )}
                 </button>
               </div>
               <div className="p-4 flex flex-col flex-1 justify-between">
                 <div>
-                  <p className="text-white text-sm font-semibold truncate">{item.name}</p>
-                  <p className="text-slate-400 text-xs mt-0.5">{item.category} · {item.subCategory}</p>
+                  <p className="text-white text-sm font-semibold truncate">
+                    {item.name}
+                  </p>
+                  <p className="text-slate-400 text-xs mt-0.5">
+                    {item.category} · {item.subCategory}
+                  </p>
+                  {stockControl(item)}
                 </div>
                 <div className="mt-3 pt-3 border-t border-slate-800/60 flex items-center justify-between">
-                  <p className="text-blue-300 text-sm font-bold">₹{item.price?.toLocaleString('en-IN')}</p>
+                  <p className="text-blue-300 text-sm font-bold">
+                    ₹{item.price?.toLocaleString("en-IN")}
+                  </p>
                   <div className="flex gap-1 flex-wrap">
-                    {item.sizes?.slice(0, 4).map(s => (
-                      <span key={s} className="text-[10px] bg-slate-800 border border-slate-700/60 text-slate-300 px-1.5 py-0.5 rounded">{s}</span>
+                    {item.sizes?.slice(0, 4).map((s) => (
+                      <span
+                        key={s}
+                        className="text-[10px] bg-slate-800 border border-slate-700/60 text-slate-300 px-1.5 py-0.5 rounded"
+                      >
+                        {s}
+                      </span>
                     ))}
                   </div>
                 </div>
@@ -247,36 +324,62 @@ function Lists() {
               <thead>
                 <tr className="text-slate-400 text-xs uppercase tracking-wider border-b border-slate-800 bg-slate-800/40">
                   <th className="text-left px-5 py-4 font-semibold">Product</th>
-                  <th className="text-left px-4 py-4 font-semibold">Category</th>
+                  <th className="text-left px-4 py-4 font-semibold">
+                    Category
+                  </th>
                   <th className="text-left px-4 py-4 font-semibold">Price</th>
                   <th className="text-left px-4 py-4 font-semibold">Sizes</th>
-                  <th className="text-left px-4 py-4 font-semibold">Bestseller</th>
+                  <th className="text-left px-4 py-4 font-semibold">
+                    Bestseller
+                  </th>
                   <th className="text-left px-4 py-4 font-semibold">Action</th>
                 </tr>
               </thead>
               <tbody>
                 {displayedProducts.map((item) => (
-                  <tr key={item._id} className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors">
+                  <tr
+                    key={item._id}
+                    className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors"
+                  >
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-3">
-                        <img src={item.image1} alt={item.name} className="w-10 h-10 rounded-lg object-cover border border-slate-700" />
-                        <span className="text-slate-200 font-medium truncate max-w-xs">{item.name}</span>
+                        <img
+                          src={item.image1}
+                          alt={item.name}
+                          className="w-10 h-10 rounded-lg object-cover border border-slate-700"
+                        />
+                        <span className="text-slate-200 font-medium truncate max-w-xs">
+                          {item.name}
+                        </span>
                       </div>
                     </td>
-                    <td className="px-4 py-4 text-slate-400 text-xs">{item.category} / {item.subCategory}</td>
-                    <td className="px-4 py-4 text-blue-300 font-semibold">₹{item.price?.toLocaleString('en-IN')}</td>
+                    <td className="px-4 py-4 text-slate-400 text-xs">
+                      {item.category} / {item.subCategory}
+                      {stockControl(item)}
+                    </td>
+                    <td className="px-4 py-4 text-blue-300 font-semibold">
+                      ₹{item.price?.toLocaleString("en-IN")}
+                    </td>
                     <td className="px-4 py-4">
                       <div className="flex gap-1 flex-wrap">
-                        {item.sizes?.map(s => (
-                          <span key={s} className="text-[10px] bg-slate-800 border border-slate-700/60 text-slate-300 px-1.5 py-0.5 rounded">{s}</span>
+                        {item.sizes?.map((s) => (
+                          <span
+                            key={s}
+                            className="text-[10px] bg-slate-800 border border-slate-700/60 text-slate-300 px-1.5 py-0.5 rounded"
+                          >
+                            {s}
+                          </span>
                         ))}
                       </div>
                     </td>
                     <td className="px-4 py-4">
-                      {item.bestseller
-                        ? <span className="flex items-center gap-1 text-xs font-medium text-yellow-400"><LuStar className="w-4 h-4 fill-yellow-400" /> Yes</span>
-                        : <span className="text-xs text-slate-500">No</span>
-                      }
+                      {item.bestseller ? (
+                        <span className="flex items-center gap-1 text-xs font-medium text-yellow-400">
+                          <LuStar className="w-4 h-4 fill-yellow-400" /> Yes
+                        </span>
+                      ) : (
+                        <span className="text-xs text-slate-500">No</span>
+                      )}
                     </td>
                     <td className="px-4 py-4">
                       <button
@@ -285,7 +388,7 @@ function Lists() {
                         disabled={removing === item._id}
                         className="px-3 py-1.5 bg-red-500/10 hover:bg-red-500 text-red-400 hover:text-white border border-red-500/30 rounded-lg text-xs font-medium transition-all cursor-pointer disabled:cursor-not-allowed"
                       >
-                        {removing === item._id ? 'Removing...' : 'Remove'}
+                        {removing === item._id ? "Removing..." : "Remove"}
                       </button>
                     </td>
                   </tr>
@@ -298,7 +401,10 @@ function Lists() {
 
       {/* Infinite Scroll Sentinel / Status */}
       {hasMore ? (
-        <div ref={loaderRef} className="flex items-center justify-center gap-2.5 py-8 text-slate-400 text-sm">
+        <div
+          ref={loaderRef}
+          className="flex items-center justify-center gap-2.5 py-8 text-slate-400 text-sm"
+        >
           <div className="w-5 h-5 border-2 border-blue-500/30 border-t-blue-500 rounded-full animate-spin" />
           <span>Loading more products...</span>
         </div>

@@ -1,11 +1,11 @@
 import api from './api.js';
 
 export const productService = {
-  getProducts: async (params = {}) => {
-    const queryParams = { limit: 200, ...params };
-    const response = await api.get('/api/product/list', { params: queryParams });
+  getProducts: async (params = {},signal) => {
+    const queryParams = { limit: 24, ...params };
+    const response = await api.get('/api/product/list', { signal, params: queryParams });
     // Support both old shape {products:[]} and new paginated shape {data:[]}
-    return { products: response.data.data || response.data.products || [] };
+    return { facets: response.data.facets, total: response.data.pagination?.total, products: response.data.data || response.data.products || [] };
   },
 
   getProduct: async (id) => {

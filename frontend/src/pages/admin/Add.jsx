@@ -7,13 +7,13 @@ import { motion } from 'framer-motion';
 import { LuCloudUpload, LuX, LuPlus } from 'react-icons/lu';
 import adminApi from '../../services/admin/adminApi';
 
-const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
+const SIZES = ['Free size', 'XS', 'S', 'M', 'L', 'XL', 'XXL'];
 const CATEGORIES = ['Men', 'Women', 'Kids'];
-const SUBCATEGORIES = ['Topwear', 'Bottomwear', 'Winterwear'];
+const SUBCATEGORIES = ['Sarees','Lehengas','Sherwanis','Kurtas','Kurta sets','Jackets','Chaniya choli','Dupattas','Anarkalis','Topwear', 'Bottomwear', 'Winterwear'];
 
 const INITIAL_STATE = {
   name: '', description: '', category: 'Men',
-  subCategory: 'Topwear', price: '', bestseller: false,
+  stock:0,color:'',care:'',fabric:'',occasion:'',subCategory: 'Kurtas', price: '', bestseller: false,
 };
 
 function ImageSlot({ index, image, onSet, onClear }) {
@@ -87,6 +87,7 @@ function Add() {
     try {
       const formData = new FormData();
       images.forEach((img, i) => { if (img) formData.append(`image${i + 1}`, img); });
+      for(const field of ['stock','color','care','fabric','occasion']) formData.append(field,form[field]);
       formData.append('name', form.name);
       formData.append('description', form.description);
       formData.append('category', form.category);
@@ -161,7 +162,8 @@ function Add() {
           />
         </div>
 
-        {/* Category, Subcategory, Price */}
+        <div className="grid gap-4 sm:grid-cols-2">{['stock','color','care','fabric','occasion'].map(field=><label key={field} className="capitalize">{field}
+            <input name={field} type={field==='stock'?'number':'text'} min="0" value={form[field]} onChange={handleChange} className="block w-full p-3 bg-slate-800 rounded-lg"/></label>)}</div>
         <div className="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5 sm:p-6 shadow-lg shadow-black/20 grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label className="text-sm font-semibold text-slate-200 block mb-2">Category *</label>

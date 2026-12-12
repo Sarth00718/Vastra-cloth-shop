@@ -1,13 +1,32 @@
 import axios from 'axios';
 import toast from 'react-hot-toast';
 
-const API_URL = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:5001' : 'http://vastra-backend-env.eba-ipgmtvpc.us-east-1.elasticbeanstalk.com');
+const API_URL = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:5001' : window.location.origin);
 
 const api = axios.create({
   baseURL: API_URL,
   withCredentials: true,
   timeout: 15000,
 });
+
+// ─── TOAST DEDUPLICATION ──────────────────────────────────────────────────────
+// Prevents multiple simultaneous failing requests from triggering multiple toasts
+let _networkToastShown = false;
+let _serverToastShown = false;
+
+const showOnce = (key, message, resetMs = 5000) => {
+  if (key === 'network') {
+    if (_networkToastShown) return;
+    _networkToastShown = true;
+    toast.error(message, { id: 'network-error' });
+    setTimeout(() => { _networkToastShown = false; }, resetMs);
+  } else if (key === 'server') {
+    if (_serverToastShown) return;
+    _serverToastShown = true;
+    toast.error(message, { id: 'server-error' });
+    setTimeout(() => { _serverToastShown = false; }, resetMs);
+  }
+};
 
 // Request interceptor — attach token
 api.interceptors.request.use(
@@ -23,18 +42,22 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    if (axios.isCancel(error) || error.code === 'ERR_CANCELED') {
+      return Promise.reject(error);
+    }
+
     const status = error.response?.status;
-    const message = error.response?.data?.message;
 
     if (status === 401) {
       localStorage.removeItem('token');
       // Redirect happens via UserContext
     } else if (status === 500) {
-      toast.error('Server error. Please try again later.');
+      showOnce('server', 'Server error. Please try again later.');
     } else if (status === 429) {
-      toast.error('Too many requests. Please slow down.');
+      toast.error('Too many requests. Please slow down.', { id: 'rate-limit' });
     } else if (!error.response) {
-      toast.error('Network error. Check your connection.');
+      // Only show one network error popup — suppress the storm of startup errors
+      showOnce('network', 'Cannot connect to server. Please check your connection.');
     }
 
     return Promise.reject(error);

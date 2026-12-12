@@ -10,7 +10,7 @@ import nodemailer from 'nodemailer';
  * If missing, automatically generates an Ethereal test account so emails are ACTUALLY sent over the network
  * and a clickable web preview URL (e.g. ethereal.email/message/...) is printed in the server log.
  */
-const getTransporter = async () => {
+const getTransporter = async ({ forAuthentication = false } = {}) => {
   const host = process.env.SMTP_HOST || 'smtp.gmail.com';
   const port = Number(process.env.SMTP_PORT) || 587;
   const user = process.env.SMTP_USER;
@@ -39,13 +39,15 @@ const getTransporter = async () => {
           user: user.trim(),
           pass: pass.trim(),
         },
-        tls: {
-          rejectUnauthorized: false,
-        },
+        requireTLS: forAuthentication,
+        tls: { rejectUnauthorized: forAuthentication },
       }),
       isEthereal: false,
     };
   }
+
+  // Never send account verification codes through a test mailbox.
+  if (forAuthentication) throw new Error('SMTP is not configured');
 
   // Create an ethereal test account automatically
   const testAccount = await nodemailer.createTestAccount();
@@ -64,6 +66,16 @@ const getTransporter = async () => {
     isEthereal: true,
   };
 };
+
+export async function sendGoogleLinkCode(email, code) {
+  const { transporter } = await getTransporter({ forAuthentication: true });
+  await transporter.sendMail({
+    from: process.env.SMTP_USER.trim(),
+    to: email,
+    subject: 'Confirm your Google sign-in for Vastra',
+    text: `Use ${code} within 10 minutes to replace the Google sign-in on your Vastra account. Only enter this code on Vastra. If you did not request this change, ignore this email.`,
+  });
+}
 
 /**
  * Send Contact Form Emails (Admin Notification + User Confirmation)

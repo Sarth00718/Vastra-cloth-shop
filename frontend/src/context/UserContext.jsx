@@ -1,3 +1,4 @@
+import {preview} from '../boutique/catalog';
 import { createContext, useEffect, useState } from 'react';
 import { authService } from '../services/authService';
 
@@ -10,7 +11,7 @@ function UserContext({ children }) {
 
     const getCurrentUser = async () => {
         const token = localStorage.getItem('token');
-        if (!token) {
+        if (preview || !token) {
             setUser(null);
             setAdmin(null);
             setLoading(false);
@@ -26,16 +27,15 @@ function UserContext({ children }) {
             } else {
                 setAdmin(null);
             }
+            return result;
         } catch (error) {
             if (error.response?.status === 401) {
                 localStorage.removeItem('token');
-                setUser(null);
-                setAdmin(null);
-            } else {
-                console.log("Error fetching current user:", error.message);
-                setUser(null);
-                setAdmin(null);
             }
+            // For all errors (including network errors), silently fall back to logged-out state.
+            // The global api.js interceptor already shows a single consolidated toast.
+            setUser(null);
+            setAdmin(null);
         } finally {
             setLoading(false);
         }

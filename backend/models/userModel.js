@@ -16,6 +16,8 @@ const userSchema = new mongoose.Schema({
   googleId: {
     type: String
   },
+  googleLinkHash: { type: String, select: false },
+  googleLinkExpires: { type: Date, select: false },
   authProviders: {
     type: [String],
     default: ['credentials']
@@ -35,5 +37,10 @@ const userSchema = new mongoose.Schema({
   }
 
 }, { timestamps: true, minimize: false });
+
+userSchema.index({ googleId: 1 }, {
+  unique: true,
+  partialFilterExpression: { googleId: { $type: "string", $gt: "" } },
+});
 
 export const User = mongoose.model("User", userSchema);

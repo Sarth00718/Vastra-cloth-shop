@@ -1,3 +1,4 @@
+import InlineLoader from "../components/InlineLoader";
 import { useState, useContext, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
@@ -162,7 +163,7 @@ function PlaceOrder() {
 
   const initRazorpay = (razorpayOrder) => {
     const options = {
-      key: import.meta.env.VITE_RAZORPAY_KEY_ID || 'rzp_test_ZIY1M0ykaWoWyC',
+      key: import.meta.env.VITE_RAZORPAY_KEY_ID,
       amount: razorpayOrder.amount,
       currency: razorpayOrder.currency,
       name: 'Vastra',
@@ -249,6 +250,12 @@ function PlaceOrder() {
         toast.success('Order placed successfully!');
         navigate('/order');
       } else if (method === 'razorpay') {
+        if (!import.meta.env.VITE_RAZORPAY_KEY_ID) throw Error('Configure Razorpay before paying');
+        if (!window.Razorpay) await new Promise((resolve,reject)=>{
+          const script=document.createElement('script');
+          script.src='https://checkout.razorpay.com/v1/checkout.js';
+          script.onload=resolve; script.onerror=reject; document.head.append(script);
+        });
         const res = await api.post('/api/order/razorpay', payload);
         initRazorpay(res.data);
       }
@@ -370,7 +377,7 @@ function PlaceOrder() {
               className="w-full flex items-center justify-center gap-3 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 disabled:from-slate-700 disabled:to-slate-700 text-white font-bold py-4 rounded-2xl shadow-lg shadow-blue-500/20 transition-all text-sm tracking-wide cursor-pointer"
             >
               {loading ? (
-                <><div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> Processing...</>
+                <InlineLoader>Processing order</InlineLoader>
               ) : (
                 <><LuLock className="w-5 h-5" /> Place Order</>
               )}

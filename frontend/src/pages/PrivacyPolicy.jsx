@@ -54,7 +54,7 @@ function PrivacyPolicy() {
           <div className="flex justify-center mb-3">
             <Titles text1="PRIVACY" text2="POLICY" />
           </div>
-          <p className="text-slate-400 text-sm sm:text-base max-w-xl mx-auto mt-2">
+          <p className="text-[#7a6a60] text-sm sm:text-base max-w-xl mx-auto mt-2">
             At Vastra, we are committed to protecting your personal information and ensuring a safe, secure shopping experience.
           </p>
           <p className="text-xs text-blue-400 font-medium mt-3">
@@ -72,18 +72,18 @@ function PrivacyPolicy() {
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.4, delay: idx * 0.1 }}
-                className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 hover:border-blue-500/40 transition-all duration-300 backdrop-blur-xl shadow-xl flex flex-col justify-between"
+                className="bg-white border border-[#e6dfd3] rounded-2xl p-6 hover:border-[#ba934b]/60 transition-all duration-300 shadow-sm flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-center gap-3 mb-4">
-                    <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/30 flex items-center justify-center text-blue-400 shrink-0">
+                    <div className="w-10 h-10 rounded-xl bg-[#ba934b]/10 border border-[#ba934b]/30 flex items-center justify-center text-[#ba934b] shrink-0">
                       <Icon size={20} />
                     </div>
-                    <h3 className="text-base font-semibold text-white tracking-wide">
+                    <h3 className="text-base font-semibold text-[#30231e] tracking-wide">
                       {sec.title}
                     </h3>
                   </div>
-                  <p className="text-sm text-slate-300 leading-relaxed">
+                  <p className="text-sm text-[#5c4d45] leading-relaxed">
                     {sec.content}
                   </p>
                 </div>
@@ -97,16 +97,15 @@ function PrivacyPolicy() {
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.5, delay: 0.6 }}
-          className="mt-12 bg-gradient-to-r from-blue-900/40 via-slate-900/80 to-blue-900/40 border border-blue-500/30 rounded-2xl p-8 text-center relative overflow-hidden shadow-2xl"
+          className="mt-12 bg-white border border-[#e6dfd3] rounded-2xl p-8 text-center relative overflow-hidden shadow-sm"
         >
-          <div className="absolute inset-0 bg-blue-500/5 blur-2xl pointer-events-none" />
-          <h3 className="text-lg font-bold text-white mb-2">Have questions about your privacy?</h3>
-          <p className="text-sm text-slate-300 max-w-lg mx-auto mb-5">
+          <h3 className="text-lg font-bold text-[#30231e] mb-2">Have questions about your privacy?</h3>
+          <p className="text-sm text-[#5c4d45] max-w-lg mx-auto mb-5">
             Our support team is available 24/7 to answer any questions or concerns you might have regarding how your data is handled.
           </p>
           <a
             href="mailto:support@vastra.in"
-            className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold px-6 py-3 rounded-full transition-all duration-300 shadow-lg shadow-blue-500/25"
+            className="inline-flex items-center gap-2 bg-[#30231e] hover:bg-[#4a3728] text-white text-sm font-semibold px-6 py-3 rounded-full transition-all duration-300 shadow-sm"
           >
             <LuMail className="w-4 h-4" />
             <span>Contact Privacy Team</span>
