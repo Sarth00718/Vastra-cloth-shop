@@ -28,14 +28,20 @@ export async function publish(body) {
   const draft = await readDraft();
   if ((draft.__v ?? 0) !== body?.__v)
     fail("The storefront changed. Reload before saving.", 409);
+  const requiredGroups = groups.filter(
+    (k) => !["milestones", "craftsmanship", "storyValues"].includes(k),
+  );
   if (
-    !groups.every(
+    !requiredGroups.every(
       (k) =>
         Array.isArray(body[k]) &&
         body[k].every((x) => x && typeof x === "object" && !Array.isArray(x)),
     )
   )
     fail("Incomplete storefront data");
+  for (const k of ["milestones", "craftsmanship", "storyValues"]) {
+    if (body[k] === undefined) body[k] = [];
+  }
   const options = await facets();
   for (const row of [
     ...body.categories,
@@ -66,15 +72,23 @@ export async function publish(body) {
  }
  }
  }
- for (const k of [...groups, "brand", "description", "support", "payments"])
-    draft.set(k, body[k]);
+ for (const k of [
+    ...groups,
+    "brand",
+    "description",
+    "support",
+    "payments",
+    "aboutStory",
+  ])
+    if (body[k] !== undefined || k !== "aboutStory")
+      draft.set(k, body[k]);
   await draft.save();
   cached = null;
   return draft;
 }
 export function visible(doc) {
   const view = { ...doc };
-  for (const k of groups) view[k] = doc[k].filter((i) => i.enabled);
+  for (const k of groups) view[k] = (doc[k] || []).filter((i) => i.enabled);
   const destinations = new Set(view.sections.map((s) => "/#" + s.anchor));
   if (view.sections.some((s) => s.kind === "wedding"))
     destinations.add("/#couple");

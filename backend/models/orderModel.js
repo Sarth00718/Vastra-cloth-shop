@@ -1,7 +1,8 @@
 import mongoose from "mongoose";
 
 const orderScheme = new mongoose.Schema({
-    gatewayOrder: { type:String, index:true }, paymentId:String,
+    gatewayOrder: { type: String, index: true },
+    paymentId: String,
     userId: {
         type: String,
         required: true
@@ -35,7 +36,21 @@ const orderScheme = new mongoose.Schema({
     date: {
         type: Number,
         required: true
+    },
+    cancelReason: {
+        type: String,
+        trim: true
+    },
+    cancelledAt: {
+        type: Number
+    },
+    returnReason: {
+        type: String,
+        trim: true
+    },
+    returnRequestedAt: {
+        type: Number
     }
-},{timestamps:true})
+}, { timestamps: true });
 
 export const Order = mongoose.model('Order', orderScheme);

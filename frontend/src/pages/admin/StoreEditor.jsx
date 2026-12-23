@@ -20,6 +20,11 @@ const fields = {
     "label kind anchor accent caption category subCategory occasion cta href",
   stories: "label media",
   tickers: "label",
+  aboutStory:
+    "heroTitle heroTagline heroMedia storyEyebrow storyTitle storyLead storyBody storyMedia ctaTitle ctaSubtitle ctaPrimaryLabel ctaPrimaryHref ctaSecondaryLabel ctaSecondaryHref ctaMedia",
+  milestones: "label year description image",
+  craftsmanship: "label subtitle description image",
+  storyValues: "label icon description",
 };
 const help = {
   menus:
@@ -36,6 +41,11 @@ const help = {
     "Choose a catalogue style. Group names organise the department menus.",
   collections: "Feature a shopping occasion from the catalogue.",
   stories: "Images and videos appear in the editorial gallery.",
+  aboutStory:
+    "Customize the Our Story hero, editorial narrative, and final call-to-action banner.",
+  milestones: "Manage genuine brand milestones shown on the Our Story timeline.",
+  craftsmanship: "Highlight weaving, embroidery, fabrics, and artisan detailing.",
+  storyValues: "Edit core Vastra values and icons displayed on Our Story.",
 };
 const names = {
   label: "Display name",
@@ -50,8 +60,24 @@ const names = {
   cta: "Button text",
   href: "Destination",
   target: "Second destination",
-  weddingRole:"Wedding role", category: "Department",
+  weddingRole: "Wedding role",
+  category: "Department",
   subCategory: "Style",
+  heroTitle: "Hero title",
+  heroTagline: "Hero tagline",
+  heroMedia: "Hero image or video",
+  storyEyebrow: "Story eyebrow",
+  storyTitle: "Story heading",
+  storyLead: "Opening paragraph",
+  storyBody: "Second paragraph",
+  storyMedia: "Story editorial image",
+  ctaTitle: "CTA heading",
+  ctaSubtitle: "CTA subtitle",
+  ctaPrimaryLabel: "Primary button text",
+  ctaPrimaryHref: "Primary button link",
+  ctaSecondaryLabel: "Secondary button text",
+  ctaSecondaryHref: "Secondary button link",
+  ctaMedia: "CTA background image",
 };
 const input =
   "block mt-1 w-full min-w-0 rounded-lg bg-slate-950 border border-slate-700 text-white p-2.5 text-sm";
@@ -90,9 +116,9 @@ export default function StoreEditor() {
     if (dirty) window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
-  const identity = tab === "identity",
+  const identity = tab === "identity" || tab === "aboutStory",
     list = identity ? [] : doc?.[tab] || [],
-    item = identity ? doc : list[index];
+    item = tab === "aboutStory" ? doc?.aboutStory || {} : identity ? doc : list[index];
   function update(next) {
     setDoc(next);
     change(true);
@@ -103,6 +129,8 @@ export default function StoreEditor() {
     choose(Math.max(0, i));
   }
   function set(field, value) {
+    if (tab === "aboutStory")
+      return update({ ...doc, aboutStory: { ...(doc.aboutStory || {}), [field]: value } });
     if (identity) return update({ ...doc, [field]: value });
     const next = {
       ...doc,
@@ -153,7 +181,9 @@ export default function StoreEditor() {
       setBusy(false);
     }
   }
-  const choices = {weddingRole:["Bride","Groom"],
+  const choices = {
+    weddingRole: ["Bride", "Groom"],
+    icon: ["shield", "sparkles", "award", "heart", "compass", "gem"],
     layout: ["portrait", "landscape"],
     kind: [
       "archive",
@@ -287,7 +317,13 @@ export default function StoreEditor() {
                   <div className="grid sm:grid-cols-2 gap-4">
                     {fields[tab].split(" ").map((field) => {
                       const value = item[field] ?? "",
-                        media = ["image", "media"].includes(field);
+                        media = [
+                          "image",
+                          "media",
+                          "heroMedia",
+                          "storyMedia",
+                          "ctaMedia",
+                        ].includes(field);
                       return (
                         <div
                           key={field}
@@ -320,7 +356,12 @@ export default function StoreEditor() {
                                 className={input}
                                 type={field === "position" ? "number" : "text"}
                                 list={
-                                  ["href", "target"].includes(field)
+                                  [
+                                    "href",
+                                    "target",
+                                    "ctaPrimaryHref",
+                                    "ctaSecondaryHref",
+                                  ].includes(field)
                                     ? "destinations"
                                     : undefined
                                 }

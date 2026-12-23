@@ -105,13 +105,7 @@ function App() {
       {showNav && <Nav />}
       <div
         className={
-          [
-            "/placeorder",
-            "/order",
-            "/privacy-policy",
-            "/login",
-            "/signup",
-          ].includes(location.pathname)
+          ["/login", "/signup"].includes(location.pathname)
             ? "legacy-shop"
             : undefined
         }

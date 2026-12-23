@@ -88,6 +88,9 @@ export const listProduct = asyncHandler(async (req, res) => {
   )
     return sendError(res, "Invalid pagination", 400);
   const query = {};
+  if (req.query.live === "yes") {
+    query.tags = { $ne: "sample" };
+  }
   for (const field of ["fabric", "color", "occasion", "sizes"]) {
     if (typeof req.query[field] === "string") query[field] = req.query[field];
   }
@@ -144,7 +147,10 @@ export const listProduct = asyncHandler(async (req, res) => {
       "occasion",
       "sizes",
     ];
-    const values = await Promise.all(keys.map((k) => Product.distinct(k)));
+    const facetFilter = req.query.live === "yes" ? { tags: { $ne: "sample" } } : {};
+    const values = await Promise.all(
+      keys.map((k) => Product.distinct(k, facetFilter)),
+    );
     return sendSuccess(res, {
       data: products,
       pagination: { total },

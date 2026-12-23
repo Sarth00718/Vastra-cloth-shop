@@ -111,6 +111,27 @@ const fields = {
     subCategory: text(),
     ...action,
   },
+  milestones: {
+    ...common,
+    year: text(24),
+    description: text(280),
+    image,
+  },
+  craftsmanship: {
+    ...common,
+    subtitle: text(80),
+    description: text(280),
+    image,
+  },
+  storyValues: {
+    ...common,
+    description: text(240),
+    icon: {
+      type: String,
+      enum: ["shield", "sparkles", "award", "heart", "compass", "gem"],
+      default: "sparkles",
+    },
+  },
 };
 export const groups = Object.keys(fields);
 const schema = new Schema(
@@ -120,6 +141,26 @@ const schema = new Schema(
     description: text(240),
     support: { ...text(140), match: /^[^\s@]+@[^\s@]+\.[^\s@]+$/ },
     payments: text(120),
+    aboutStory: new Schema(
+      {
+        heroTitle: text(80),
+        heroTagline: text(160),
+        heroMedia: media,
+        storyEyebrow: text(80),
+        storyTitle: text(120),
+        storyLead: text(500),
+        storyBody: text(600),
+        storyMedia: image,
+        ctaTitle: text(120),
+        ctaSubtitle: text(240),
+        ctaPrimaryLabel: text(48),
+        ctaPrimaryHref: path,
+        ctaSecondaryLabel: text(48),
+        ctaSecondaryHref: path,
+        ctaMedia: image,
+      },
+      { strict: "throw", _id: false },
+    ),
     ...Object.fromEntries(
       groups.map((key) => [
         key,

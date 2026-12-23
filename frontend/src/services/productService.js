@@ -3,7 +3,7 @@ import api from "./api.js";
 const inFlight = new Map();
 export const productService = {
   getProducts: async (params = {}, signal) => {
-    const queryParams = { limit: 24, ...params };
+    const queryParams = { limit: 24, live: "yes", ...params };
     const key = JSON.stringify(queryParams);
     const request = () =>
       api.get("/api/product/list", { signal, params: queryParams });

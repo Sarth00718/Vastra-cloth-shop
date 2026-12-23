@@ -1,4 +1,6 @@
 @import "./navigation.css";
+@import "./checkout.css";
+@import "./story.css";
 :root {
   --wine: #850d24;
   --deep: #420b16;

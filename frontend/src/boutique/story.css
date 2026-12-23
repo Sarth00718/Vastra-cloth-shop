@@ -1,0 +1,663 @@
+/* ─── OUR STORY (CINEMATIC EDITORIAL PAGE) ─────────────────────────────────── */
+
+.storyPage {
+  background: white;
+  color: #1c1111;
+  overflow: clip;
+}
+
+.storyEyeline {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  font-weight: 700;
+  color: #8c6429;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.storyEyeline::before {
+  content: "";
+  width: 34px;
+  height: 1px;
+  background: var(--gold);
+}
+
+/* 1. Cinematic Hero */
+.storyHero {
+  position: relative;
+  min-height: clamp(540px, 84svh, 860px);
+  display: flex;
+  align-items: flex-end;
+  isolation: isolate;
+  background: #2f0911;
+  color: white;
+  overflow: hidden;
+}
+
+.storyHeroMedia {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  display: flex;
+  overflow: hidden;
+  background: #2f0911;
+}
+
+.storyHeroMedia::before {
+  content: "";
+  position: absolute;
+  inset: -35px;
+  background: var(--scene, none) center/cover;
+  filter: blur(35px) brightness(0.48);
+}
+
+.storyHeroMedia img,
+.storyHeroMedia video {
+  position: relative;
+  margin-left: auto;
+  width: 82%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% var(--focus, 48%);
+  mask-image: linear-gradient(to right, transparent, #000 32%);
+}
+
+.storyHeroDuo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  height: 100%;
+}
+
+.storyHeroDuo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 12%;
+}
+
+.storyHeroOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(180deg, transparent 38%, rgba(28, 6, 11, 0.85) 100%),
+    linear-gradient(90deg, rgba(28, 6, 11, 0.55) 0%, transparent 55%);
+}
+
+.storyHeroContent {
+  width: min(1320px, 92%);
+  margin: 0 auto;
+  padding: 120px 0 68px;
+}
+
+.storyHeroContent .storyEyeline {
+  color: #f3d79e;
+}
+
+.storyHeroContent h1 {
+  font: 500 clamp(46px, 6.2vw, 92px)/0.98 var(--serif);
+  letter-spacing: -0.02em;
+  margin: 0 0 16px;
+}
+
+.storyTagline {
+  font: italic 400 clamp(20px, 2.2vw, 30px)/1.3 var(--serif);
+  color: #f6e4c1;
+  margin: 0;
+  max-width: 34ch;
+}
+
+/* 2. The Vastra Story (Asymmetric Editorial) */
+.storySection {
+  padding: clamp(64px, 7vw, 112px) 0;
+}
+
+.storyEditorial {
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: clamp(32px, 5vw, 72px);
+  align-items: center;
+}
+
+.storyPhotoFrame {
+  position: relative;
+  border-radius: 22px;
+  overflow: hidden;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  aspect-ratio: 4 / 5;
+}
+
+.storyPhotoFrame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+}
+
+.storyCopyBlock h2,
+.storyHeadCenter h2 {
+  font: 500 clamp(34px, 3.8vw, 54px)/1.08 var(--serif);
+  color: #1c1111;
+  margin: 0 0 20px;
+}
+
+.storyCopyBlock h2 em,
+.storyHeadCenter h2 em {
+  font-style: italic;
+  color: var(--wine);
+}
+
+.storyLead {
+  font-size: 17px;
+  line-height: 1.75;
+  color: #2f2320;
+  margin: 0 0 16px;
+}
+
+.storyBody {
+  font-size: 15px;
+  line-height: 1.8;
+  color: #5b4c46;
+  margin: 0 0 28px;
+}
+
+.storyEditorial .cta {
+  margin-top: 0;
+  border-radius: 999px;
+}
+
+/* 3. Our Journey (Interactive Vertical Timeline) */
+.journeyBand {
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.storyHeadCenter {
+  text-align: center;
+  max-width: 680px;
+  margin: 0 auto 52px;
+}
+
+.storyHeadCenter p {
+  font-size: 15px;
+  color: #5d4e47;
+  line-height: 1.7;
+  margin: 0;
+}
+
+.journeyTimeline {
+  position: relative;
+  max-width: 1020px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+}
+
+.journeyLineTrack {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #e6dac7;
+  transform: translateX(-50%);
+}
+
+.journeyLineFill {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(180deg, var(--gold), var(--wine));
+  transform-origin: top;
+}
+
+.journeyItem {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 56px;
+  align-items: center;
+}
+
+.journeyDot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--wine);
+  border: 3px solid var(--paper);
+  box-shadow: 0 0 0 2px var(--gold);
+  transform: translate(-50%, -50%);
+  z-index: 2;
+}
+
+.journeyMedia {
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  aspect-ratio: 4 / 3;
+  background: white;
+}
+
+.journeyMedia img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.6s ease;
+}
+
+.journeyItem:hover .journeyMedia img {
+  transform: scale(1.04);
+}
+
+.journeyText {
+  padding: 12px 0;
+}
+
+.journeyYear {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--wine);
+  margin-bottom: 8px;
+}
+
+.journeyText h3 {
+  font: 500 28px/1.15 var(--serif);
+  color: #1c1111;
+  margin: 0 0 10px;
+}
+
+.journeyText p {
+  font-size: 14px;
+  line-height: 1.75;
+  color: #5b4c46;
+  margin: 0;
+}
+
+.journeyItem.flip .journeyMedia {
+  order: 2;
+}
+
+.journeyItem.flip .journeyText {
+  order: 1;
+  text-align: right;
+}
+
+/* 4. The Art of Craftsmanship */
+.craftLayout {
+  display: grid;
+  grid-template-columns: 0.95fr 1.05fr;
+  gap: 36px;
+  align-items: center;
+}
+
+.craftTabs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.craftTab {
+  text-align: left;
+  padding: 20px 22px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  cursor: pointer;
+  transition: 0.25s;
+}
+
+.craftTab:hover {
+  border-color: var(--gold);
+}
+
+.craftTab.active {
+  background: white;
+  border-color: var(--wine);
+  box-shadow: 0 10px 28px #7a102512;
+}
+
+.craftTab span {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #8c6429;
+  margin-bottom: 4px;
+}
+
+.craftTab h3 {
+  font: 500 24px/1.15 var(--serif);
+  color: #1c1111;
+  margin: 0 0 6px;
+}
+
+.craftTab p {
+  font-size: 13px;
+  line-height: 1.65;
+  color: #5b4c46;
+  margin: 0;
+}
+
+.craftStage {
+  position: relative;
+  border-radius: 22px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  aspect-ratio: 4 / 5;
+  background: var(--paper);
+}
+
+.craftStage img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* 5. Heritage for Him & Her */
+.heritagePair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 28px;
+}
+
+.heritageSide {
+  position: relative;
+  border-radius: 22px;
+  overflow: hidden;
+  aspect-ratio: 4 / 5;
+  background: #2f0911;
+  color: white;
+  display: flex;
+  align-items: flex-end;
+}
+
+.heritageSide img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 18%;
+  transition: transform 0.7s ease;
+}
+
+.heritageSide:hover img {
+  transform: scale(1.04);
+}
+
+.heritageSide::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 42%, rgba(28, 6, 11, 0.86) 100%);
+}
+
+.heritageCaption {
+  position: relative;
+  z-index: 2;
+  padding: 32px;
+}
+
+.heritageCaption span {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  color: #f3d79e;
+  font-weight: 700;
+}
+
+.heritageCaption h3 {
+  font: 500 34px/1.1 var(--serif);
+  margin: 6px 0 10px;
+}
+
+.heritageCaption p {
+  font-size: 14px;
+  color: #f6ead6;
+  margin: 0 0 16px;
+  max-width: 38ch;
+  line-height: 1.6;
+}
+
+.heritageLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #ffe3ad;
+}
+
+/* 6. Our Values */
+.valuesGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  padding: 42px 0;
+}
+
+.valueItem {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.valueIcon {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid #dfd0b8;
+  background: var(--paper);
+  color: var(--wine);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.valueIcon svg {
+  width: 19px;
+  height: 19px;
+}
+
+.valueItem h3 {
+  font: 500 24px/1.15 var(--serif);
+  color: #1c1111;
+  margin: 4px 0 0;
+}
+
+.valueItem p {
+  font-size: 14px;
+  line-height: 1.65;
+  color: #5b4c46;
+  margin: 0;
+}
+
+/* 7. Interactive Silk Experience */
+.silkSection {
+  position: relative;
+  min-height: 420px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: white;
+  text-align: center;
+}
+
+.silkCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.silkOverlayContent {
+  position: relative;
+  z-index: 2;
+  max-width: 640px;
+  padding: 56px 24px;
+  pointer-events: none;
+}
+
+.silkOverlayContent .storyEyeline {
+  color: #f3d79e;
+}
+
+.silkOverlayContent h2 {
+  font: 500 clamp(34px, 4vw, 56px)/1.08 var(--serif);
+  margin: 0 0 14px;
+}
+
+.silkOverlayContent p {
+  font-size: 15px;
+  line-height: 1.7;
+  color: #f4e6cf;
+  margin: 0;
+}
+
+/* 8. Final Call to Action */
+.storyCtaBand {
+  background: var(--paper);
+  padding: clamp(56px, 6vw, 88px) 0;
+  border-top: 1px solid var(--line);
+}
+
+.storyFinalCard {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow: 0 18px 46px #2b0f1410;
+}
+
+.storyFinalInner {
+  padding: clamp(34px, 5vw, 64px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  text-align: left;
+}
+
+.storyFinalInner h2 {
+  font: 500 clamp(34px, 4vw, 54px)/1.06 var(--serif);
+  color: #1c1111;
+  margin: 0 0 14px;
+}
+
+.storyFinalInner p {
+  font-size: 15px;
+  color: #5b4c46;
+  line-height: 1.75;
+  max-width: 44ch;
+  margin: 0 0 28px;
+}
+
+.storyFinalBtns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.storyFinalBtns .cta {
+  margin-top: 0;
+  border-radius: 999px;
+}
+
+.storyFinalBtns .cta.pale {
+  border: 1px solid #e2d2b7;
+}
+
+.storyFinalMedia {
+  position: relative;
+  min-height: 420px;
+  background: #f6efe3;
+}
+
+.storyFinalMedia img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 15%;
+}
+
+/* ─── RESPONSIVE ───────────────────────────────────────────────────────────── */
+@media (max-width: 960px) {
+
+  .storyEditorial,
+  .craftLayout,
+  .heritagePair,
+  .storyFinalCard {
+    grid-template-columns: 1fr;
+  }
+
+  .storyFinalMedia {
+    order: -1;
+    min-height: 320px;
+  }
+
+  .valuesGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .journeyLineTrack {
+    left: 16px;
+  }
+
+  .journeyItem {
+    grid-template-columns: 1fr;
+    padding-left: 44px;
+    gap: 18px;
+  }
+
+  .journeyDot {
+    left: 16px;
+    top: 24px;
+  }
+
+  .journeyItem.flip .journeyMedia,
+  .journeyItem.flip .journeyText {
+    order: initial;
+    text-align: left;
+  }
+}
+
+@media (max-width: 640px) {
+
+  .storyHeroMedia img,
+  .storyHeroMedia video {
+    width: 100%;
+    mask-image: linear-gradient(to top, transparent, #000 30%);
+    object-position: 62% 38%;
+  }
+
+  .valuesGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .heritageCaption {
+    padding: 22px;
+  }
+}

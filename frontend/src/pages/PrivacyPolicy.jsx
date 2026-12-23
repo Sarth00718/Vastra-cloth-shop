@@ -1,120 +1,132 @@
-import React from 'react';
-import { motion } from 'framer-motion';
-import Titles from '../components/Titles';
-import { useNavbarHeight } from '../hooks/useNavbarHeight';
-import { LuShieldCheck, LuLock, LuEye, LuFileText, LuBell, LuUserCheck, LuMail } from 'react-icons/lu';
+import { useContext } from "react";
+import { motion } from "framer-motion";
+import { Link } from "react-router-dom";
+import {
+  LuShieldCheck,
+  LuLock,
+  LuEye,
+  LuFileText,
+  LuBell,
+  LuUserCheck,
+  LuMail,
+} from "react-icons/lu";
+import { Title } from "../boutique/UI";
+import { shopDataContext } from "../context/ShopContext";
 
-function PrivacyPolicy() {
-  const navbarPadding = useNavbarHeight();
+const SECTIONS = [
+  {
+    icon: LuShieldCheck,
+    eyebrow: "01 · Collection",
+    title: "Information We Collect",
+    content:
+      "When you visit Vastra or place an order, we collect personal details you provide directly—including your name, email address, delivery address, phone number, and payment confirmation. We also collect essential device and session data to keep your bag, wishlist, and browsing smooth.",
+  },
+  {
+    icon: LuEye,
+    eyebrow: "02 · Usage",
+    title: "How We Use Your Information",
+    content:
+      "We use your information to craft, pack, and deliver your orders, send timely order and shipping updates, and assist you through customer care. With your permission, we may share seasonal collections, festive edits, and private previews.",
+  },
+  {
+    icon: LuLock,
+    eyebrow: "03 · Security",
+    title: "Data Security & Protection",
+    content:
+      "Your privacy is treated with the utmost care. Vastra uses SSL encryption and verified payment gateways such as Razorpay to protect your transactions. Sensitive card or banking credentials are never stored on our servers.",
+  },
+  {
+    icon: LuUserCheck,
+    eyebrow: "04 · Sharing",
+    title: "Sharing Your Data",
+    content:
+      "We never sell or rent your personal information. Data is shared strictly with trusted partners required to fulfill your order—such as courier services for delivery and payment processors for secure settlement.",
+  },
+  {
+    icon: LuFileText,
+    eyebrow: "05 · Cookies",
+    title: "Cookies & Preferences",
+    content:
+      "Cookies and local storage help remember your shopping bag, saved wishlist pieces, and recent searches. You may disable cookies in your browser settings at any time, though certain store features may be limited.",
+  },
+  {
+    icon: LuBell,
+    eyebrow: "06 · Your Rights",
+    title: "Access, Updates & Contact",
+    content:
+      "You may review, update, or request deletion of your personal data and saved delivery addresses at any time. Reach out to our concierge team for any privacy-related requests.",
+  },
+];
 
-  const sections = [
-    {
-      icon: LuShieldCheck,
-      title: "1. Information We Collect",
-      content: "When you visit Vastra or make a purchase, we collect personal information provided directly by you, such as your name, email address, shipping address, phone number, and payment details. We also automatically gather device information, including IP address, browser type, and browsing patterns to optimize your shopping experience."
-    },
-    {
-      icon: LuEye,
-      title: "2. How We Use Your Information",
-      content: "We use your data to process orders, manage deliveries, send order updates, and provide customer support. With your permission, we may also send promotional emails regarding new arrivals, special discounts, and seasonal offers tailored to your fashion preferences."
-    },
-    {
-      icon: LuLock,
-      title: "3. Data Security & Protection",
-      content: "Your privacy is paramount. Vastra employs industry-standard SSL encryption and secure payment gateways to safeguard your transactions and personal details. We do not store sensitive payment card details on our servers."
-    },
-    {
-      icon: LuUserCheck,
-      title: "4. Sharing Your Data",
-      content: "We never sell or rent your personal information to third parties. We share data strictly with trusted service providers necessary to operate our platform—such as logistics partners for shipping and payment processors for transaction fulfillment."
-    },
-    {
-      icon: LuFileText,
-      title: "5. Cookies & Tracking Technologies",
-      content: "We use cookies to keep track of your shopping cart, remember your preferences, and analyze website traffic. You can choose to disable cookies through your browser settings, though some interactive features of our store may be limited."
-    },
-    {
-      icon: LuBell,
-      title: "6. Your Rights & Contact",
-      content: "You have the right to access, update, or request deletion of your personal data at any time. For privacy-related inquiries, please contact our support team at support@vastra.in."
-    }
-  ];
+export default function PrivacyPolicy() {
+  const { content } = useContext(shopDataContext);
+  const supportEmail = content?.support || "support@vastra.in";
 
   return (
-    <div className={`overflow-x-hidden min-h-screen ${navbarPadding} pb-16`}>
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-        
-        {/* Page Header */}
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="text-center mb-12"
-        >
-          <div className="flex justify-center mb-3">
-            <Titles text1="PRIVACY" text2="POLICY" />
-          </div>
-          <p className="text-[#7a6a60] text-sm sm:text-base max-w-xl mx-auto mt-2">
-            At Vastra, we are committed to protecting your personal information and ensuring a safe, secure shopping experience.
-          </p>
-          <p className="text-xs text-blue-400 font-medium mt-3">
-            Last Updated: August 2026
-          </p>
-        </motion.div>
+    <main className="v wrap page privacyPage">
+      <Title>Privacy Policy</Title>
 
-        {/* Policy Grid Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {sections.map((sec, idx) => {
-            const Icon = sec.icon;
-            return (
-              <motion.div
-                key={idx}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.4, delay: idx * 0.1 }}
-                className="bg-white border border-[#e6dfd3] rounded-2xl p-6 hover:border-[#ba934b]/60 transition-all duration-300 shadow-sm flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="w-10 h-10 rounded-xl bg-[#ba934b]/10 border border-[#ba934b]/30 flex items-center justify-center text-[#ba934b] shrink-0">
-                      <Icon size={20} />
-                    </div>
-                    <h3 className="text-base font-semibold text-[#30231e] tracking-wide">
-                      {sec.title}
-                    </h3>
-                  </div>
-                  <p className="text-sm text-[#5c4d45] leading-relaxed">
-                    {sec.content}
-                  </p>
+      <motion.header
+        initial={{ opacity: 0, y: 14 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45 }}
+        className="privacyIntro"
+      >
+        <p>
+          At Vastra, we honour your trust as deeply as our craftsmanship. Here
+          is how we safeguard your personal details across every visit and
+          order.
+        </p>
+        <span className="privacyUpdated">Last Updated · December 2026</span>
+      </motion.header>
+
+      <div className="privacyGrid">
+        {SECTIONS.map((sec, idx) => {
+          const Icon = sec.icon;
+          return (
+            <motion.article
+              key={sec.title}
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: idx * 0.06 }}
+              className="privacyCard"
+            >
+              <div className="privacyCardTop">
+                <div className="privacyIcon">
+                  <Icon />
                 </div>
-              </motion.div>
-            );
-          })}
-        </div>
-
-        {/* Commitment Banner */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.5, delay: 0.6 }}
-          className="mt-12 bg-white border border-[#e6dfd3] rounded-2xl p-8 text-center relative overflow-hidden shadow-sm"
-        >
-          <h3 className="text-lg font-bold text-[#30231e] mb-2">Have questions about your privacy?</h3>
-          <p className="text-sm text-[#5c4d45] max-w-lg mx-auto mb-5">
-            Our support team is available 24/7 to answer any questions or concerns you might have regarding how your data is handled.
-          </p>
-          <a
-            href="mailto:support@vastra.in"
-            className="inline-flex items-center gap-2 bg-[#30231e] hover:bg-[#4a3728] text-white text-sm font-semibold px-6 py-3 rounded-full transition-all duration-300 shadow-sm"
-          >
-            <LuMail className="w-4 h-4" />
-            <span>Contact Privacy Team</span>
-          </a>
-        </motion.div>
-
+                <div>
+                  <p className="vEyebrow">{sec.eyebrow}</p>
+                  <h3>{sec.title}</h3>
+                </div>
+              </div>
+              <p className="privacyCopy">{sec.content}</p>
+            </motion.article>
+          );
+        })}
       </div>
-    </div>
+
+      <motion.section
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45, delay: 0.3 }}
+        className="privacyBanner"
+      >
+        <p className="vEyebrow">Vastra Concierge</p>
+        <h3>Questions about your privacy?</h3>
+        <p>
+          Our support team is available to help with data access, address
+          removal, or any privacy inquiries.
+        </p>
+        <div className="privacyBannerActions">
+          <a href={`mailto:${supportEmail}`} className="cta">
+            <LuMail /> Contact Privacy Team
+          </a>
+          <Link to="/contact" className="vOutlineBtn">
+            Visit Contact Page
+          </Link>
+        </div>
+      </motion.section>
+    </main>
   );
 }
-
-export default PrivacyPolicy;

@@ -1,61 +1,244 @@
-import { useContext, useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
-import { shopDataContext } from '../context/ShopContext';
-import Titles from '../components/Titles';
-import api from '../services/api';
-import toast from 'react-hot-toast';
-import { LuRefreshCw, LuShoppingBag, LuPackage, LuTruck, LuCircleCheck, LuClock } from 'react-icons/lu';
+import { useContext, useEffect, useMemo, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Link } from "react-router-dom";
+import toast from "react-hot-toast";
+import {
+  LuRefreshCw,
+  LuShoppingBag,
+  LuPackage,
+  LuTruck,
+  LuCircleCheck,
+  LuClock,
+  LuSearch,
+  LuChevronDown,
+  LuChevronUp,
+  LuFileText,
+  LuX,
+  LuRotateCcw,
+  LuMapPin,
+  LuCreditCard,
+  LuCircleAlert,
+} from "react-icons/lu";
+import { shopDataContext } from "../context/ShopContext";
+import { Title, Panel } from "../boutique/UI";
+import { money, small } from "../boutique/catalog";
+import { orderService } from "../services/orderService";
 
-// ─── ORDER TIMELINE ───────────────────────────────────────────────────────────
-const STATUS_STEPS = ['Order Placed', 'Packing', 'Shipped', 'Out for delivery', 'Delivered'];
+const STATUS_STEPS = [
+  "Order Placed",
+  "Packing",
+  "Shipped",
+  "Out for delivery",
+  "Delivered",
+];
 
 const STATUS_ICONS = {
-  'Order Placed': LuShoppingBag,
-  'Packing': LuPackage,
-  'Shipped': LuTruck,
-  'Out for delivery': LuTruck,
-  'Delivered': LuCircleCheck,
+  "Order Placed": LuShoppingBag,
+  Packing: LuPackage,
+  Shipped: LuTruck,
+  "Out for delivery": LuTruck,
+  Delivered: LuCircleCheck,
 };
 
-function OrderTimeline({ status }) {
+const FILTER_OPTIONS = [
+  "All",
+  "Order Placed",
+  "Packing",
+  "Shipped",
+  "Out for delivery",
+  "Delivered",
+  "Cancelled",
+  "Return Requested",
+];
+
+function getStatusTone(status) {
+  switch (status) {
+    case "Delivered":
+      return "delivered";
+    case "Shipped":
+    case "Out for delivery":
+      return "transit";
+    case "Packing":
+      return "packing";
+    case "Cancelled":
+      return "cancelled";
+    case "Return Requested":
+    case "Returned":
+      return "return";
+    case "Stock review":
+      return "warning";
+    default:
+      return "placed";
+  }
+}
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function downloadInvoice(order) {
+  const items = order.items || [];
+  const itemsSubtotal = items.reduce(
+    (sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 1),
+    0,
+  );
+  const shipping = Math.max(0, Number(order.amount || 0) - itemsSubtotal);
+  const addr = order.address || {};
+  const formattedDate = new Date(order.date).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+
+  const rows = items
+    .map(
+      (item) => `
+      <tr>
+        <td>${escapeHtml(item.name)}<br><small>Size: ${escapeHtml(item.size)}${item.color ? ` · ${escapeHtml(item.color)}` : ""}</small></td>
+        <td>${Number(item.quantity || 1)}</td>
+        <td>&#8377;${Number(item.price || 0).toLocaleString("en-IN")}</td>
+        <td>&#8377;${(Number(item.price || 0) * Number(item.quantity || 1)).toLocaleString("en-IN")}</td>
+      </tr>`,
+    )
+    .join("");
+
+  const html = `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>VASTRA Invoice #${escapeHtml(order._id?.slice(-8))}</title>
+  <style>
+    body { font-family: Georgia, serif; color: #1f1414; margin: 40px; background: #fcfaf6; }
+    .box { max-width: 760px; margin: auto; background: #fff; border: 1px solid #e4d8c5; padding: 36px; }
+    .head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #7a1025; padding-bottom: 18px; margin-bottom: 24px; }
+    .brand { font-size: 30px; letter-spacing: 5px; color: #7a1025; margin: 0; }
+    .sub { font-family: sans-serif; font-size: 11px; letter-spacing: 2px; color: #8c6a32; text-transform: uppercase; margin-top: 4px; }
+    .meta { text-align: right; font-family: sans-serif; font-size: 12px; line-height: 1.7; }
+    .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; font-family: sans-serif; font-size: 13px; margin-bottom: 26px; }
+    .cols h4 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #7a1025; }
+    table { width: 100%; border-collapse: collapse; font-family: sans-serif; font-size: 13px; }
+    th { text-align: left; padding: 10px 8px; border-bottom: 1px solid #d9cbb6; color: #7a1025; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; }
+    td { padding: 12px 8px; border-bottom: 1px solid #efe7da; vertical-align: top; }
+    td:last-child, th:last-child { text-align: right; }
+    .totals { margin-top: 20px; margin-left: auto; width: 260px; font-family: sans-serif; font-size: 13px; }
+    .totals div { display: flex; justify-content: space-between; padding: 6px 0; }
+    .totals .grand { border-top: 1px solid #7a1025; margin-top: 6px; padding-top: 10px; font-weight: 700; font-size: 15px; color: #7a1025; }
+    .foot { margin-top: 32px; font-family: sans-serif; font-size: 11px; color: #6e5c52; text-align: center; }
+    @media print { body { margin: 0; background: #fff; } .box { border: none; } }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <div class="head">
+      <div>
+        <h1 class="brand">VASTRA</h1>
+        <div class="sub">Tax Invoice &amp; Order Receipt</div>
+      </div>
+      <div class="meta">
+        <div><strong>Order ID:</strong> #${escapeHtml(order._id?.slice(-8))}</div>
+        <div><strong>Date:</strong> ${escapeHtml(formattedDate)}</div>
+        <div><strong>Status:</strong> ${escapeHtml(order.status)}</div>
+      </div>
+    </div>
+    <div class="cols">
+      <div>
+        <h4>Billed &amp; Shipped To</h4>
+        <div><strong>${escapeHtml(addr.firstName)} ${escapeHtml(addr.lastName)}</strong></div>
+        <div>${escapeHtml(addr.street)}</div>
+        <div>${escapeHtml(addr.city)}, ${escapeHtml(addr.state)} - ${escapeHtml(addr.pinCode)}</div>
+        <div>${escapeHtml(addr.country || "India")} · +91 ${escapeHtml(addr.phone)}</div>
+      </div>
+      <div>
+        <h4>Payment Information</h4>
+        <div><strong>Method:</strong> ${escapeHtml(order.paymentMethod)}</div>
+        <div><strong>Payment Status:</strong> ${order.payment ? "Paid" : "Pending"}</div>
+        ${order.paymentId ? `<div><strong>Transaction ID:</strong> ${escapeHtml(order.paymentId)}</div>` : ""}
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Piece</th>
+          <th>Qty</th>
+          <th>Unit Price</th>
+          <th>Total</th>
+        </tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <div class="totals">
+      <div><span>Subtotal</span><span>&#8377;${itemsSubtotal.toLocaleString("en-IN")}</span></div>
+      <div><span>Shipping</span><span>${shipping === 0 ? "Free" : `&#8377;${shipping.toLocaleString("en-IN")}`}</span></div>
+      <div class="grand"><span>Total</span><span>&#8377;${Number(order.amount || 0).toLocaleString("en-IN")}</span></div>
+    </div>
+    <div class="foot">Thank you for choosing VASTRA. Handcrafted Indian traditional couture.</div>
+  </div>
+  <script>window.print();</script>
+</body>
+</html>`;
+
+  const win = window.open("", "_blank", "noopener,noreferrer");
+  if (win) {
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+  } else {
+    const blob = new Blob([html], { type: "text/html" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `VASTRA-Invoice-${order._id?.slice(-8) || "order"}.html`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+}
+
+function OrderTimeline({ status, cancelledAt, returnRequestedAt }) {
+  if (status === "Cancelled" || status === "Return Requested" || status === "Returned") {
+    return (
+      <div className={`orderStatusNote ${getStatusTone(status)}`}>
+        <LuCircleAlert />
+        <div>
+          <strong>{status}</strong>
+          <span>
+            {status === "Cancelled" && cancelledAt
+              ? `Cancelled on ${new Date(cancelledAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}`
+              : status === "Return Requested" && returnRequestedAt
+                ? `Return requested on ${new Date(returnRequestedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}`
+                : "Order status updated"}
+          </span>
+        </div>
+      </div>
+    );
+  }
+
   const currentIndex = STATUS_STEPS.indexOf(status);
 
   return (
-    <div className="flex items-center gap-0 mt-4 mb-2">
+    <div className="vTimeline">
       {STATUS_STEPS.map((step, i) => {
         const Icon = STATUS_ICONS[step];
         const isDone = i <= currentIndex;
         const isActive = i === currentIndex;
 
         return (
-          <div key={step} className="flex items-center flex-1">
-            <div className="flex flex-col items-center relative group">
-              <div
-                className={`w-7 h-7 rounded-full flex items-center justify-center transition-all ${
-                  isActive
-                    ? 'bg-blue-500 shadow-lg shadow-blue-500/50 ring-2 ring-blue-400/40'
-                    : isDone
-                    ? 'bg-green-500/80'
-                    : 'bg-slate-700'
-                }`}
-              >
-                <Icon className={`w-3.5 h-3.5 ${isDone ? 'text-white' : 'text-slate-500'}`} />
+          <div
+            key={step}
+            className={`vStep ${isDone ? "done" : ""} ${isActive ? "active" : ""}`}
+          >
+            <div className="vStepHead">
+              <div className="vStepDot">
+                <Icon />
               </div>
-              <p
-                className={`absolute -bottom-5 text-[9px] font-medium whitespace-nowrap hidden sm:block ${
-                  isDone ? (isActive ? 'text-blue-400' : 'text-green-400') : 'text-slate-600'
-                }`}
-              >
-                {step.split(' ').slice(-1)[0]}
-              </p>
+              {i < STATUS_STEPS.length - 1 && (
+                <div className={`vStepLine ${i < currentIndex ? "filled" : ""}`} />
+              )}
             </div>
-            {i < STATUS_STEPS.length - 1 && (
-              <div
-                className={`flex-1 h-[2px] mx-1 transition-all ${
-                  i < currentIndex ? 'bg-green-500/60' : 'bg-slate-700'
-                }`}
-              />
-            )}
+            <span className="vStepLabel">{step}</span>
           </div>
         );
       })}
@@ -63,147 +246,480 @@ function OrderTimeline({ status }) {
   );
 }
 
-// ─── MAIN PAGE ────────────────────────────────────────────────────────────────
-function Order() {
+export default function Order() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
-  const { currency, products } = useContext(shopDataContext);
+  const [loadError, setLoadError] = useState(false);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("All");
+  const [expandedId, setExpandedId] = useState(null);
+  const [trackingId, setTrackingId] = useState(null);
+  const [actionModal, setActionModal] = useState(null);
+  const [actionReason, setActionReason] = useState("");
+  const [actionBusy, setActionBusy] = useState(false);
+
+  const { products } = useContext(shopDataContext);
 
   const loadOrders = async () => {
     setLoading(true);
+    setLoadError(false);
     try {
-      const res = await api.get('/api/order/userorders');
-      const data = res.data.orders || res.data || [];
-      setOrders(Array.isArray(data) ? data : []);
+      const list = await orderService.getUserOrders();
+      setOrders(Array.isArray(list) ? list : []);
     } catch {
-      // Fallback to old endpoint shape
-      try {
-        const res = await api.post('/api/order/userorder', {});
-        setOrders(Array.isArray(res.data) ? res.data : []);
-      } catch {
-        toast.error('Failed to load orders.');
-      }
+      setLoadError(true);
+      toast.error("Failed to load orders.");
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => { loadOrders(); }, []);
+  useEffect(() => {
+    loadOrders();
+  }, []);
+
+  const handleTrackOrder = async (orderId) => {
+    setTrackingId(orderId);
+    try {
+      const fresh = await orderService.getOrderById(orderId);
+      if (fresh) {
+        setOrders((prev) =>
+          prev.map((o) => (o._id === orderId ? fresh : o)),
+        );
+        toast.success(`Order status: ${fresh.status}`);
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Could not refresh order");
+    } finally {
+      setTrackingId(null);
+    }
+  };
+
+  const handleConfirmAction = async () => {
+    if (!actionModal) return;
+    setActionBusy(true);
+    try {
+      const res =
+        actionModal.type === "cancel"
+          ? await orderService.cancelOrder(actionModal.order._id, actionReason)
+          : await orderService.returnOrder(actionModal.order._id, actionReason);
+
+      if (res.order) {
+        setOrders((prev) =>
+          prev.map((o) => (o._id === res.order._id ? res.order : o)),
+        );
+      }
+      toast.success(
+        res.message ||
+          (actionModal.type === "cancel"
+            ? "Order cancelled"
+            : "Return requested"),
+      );
+      setActionModal(null);
+      setActionReason("");
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message || "Could not complete request",
+      );
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const filteredOrders = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return orders.filter((order) => {
+      if (statusFilter !== "All" && order.status !== statusFilter) return false;
+      if (!q) return true;
+      const idMatch = order._id?.toLowerCase().includes(q);
+      const itemMatch = order.items?.some((item) =>
+        item.name?.toLowerCase().includes(q),
+      );
+      return idMatch || itemMatch;
+    });
+  }, [orders, search, statusFilter]);
 
   return (
-    <div className="w-full min-h-screen pb-28 md:pb-12 px-4 md:px-8">
-      <div className="max-w-4xl mx-auto">
-        {/* Header */}
-        <div className="pt-24 pb-6">
-          <Titles text1="MY" text2="ORDERS" />
-        </div>
+    <main className="v wrap page ordersPage">
+      <Title>My Orders</Title>
 
-        {/* Orders */}
-        {loading ? (
-          <div className="flex flex-col gap-5">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="h-40 bg-slate-800/50 rounded-2xl animate-pulse" />
+      {/* Search & Status Filters */}
+      {!loading && !loadError && orders.length > 0 && (
+        <div className="ordersToolbar">
+          <div className="ordersSearch">
+            <LuSearch />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by order ID or piece name..."
+              aria-label="Search orders"
+            />
+          </div>
+
+          <div className="ordersFilters" role="tablist" aria-label="Filter orders by status">
+            {FILTER_OPTIONS.map((opt) => (
+              <button
+                key={opt}
+                type="button"
+                role="tab"
+                aria-selected={statusFilter === opt}
+                className={statusFilter === opt ? "active" : ""}
+                onClick={() => setStatusFilter(opt)}
+              >
+                {opt}
+              </button>
             ))}
           </div>
-        ) : orders.length === 0 ? (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="flex flex-col items-center justify-center py-24 gap-5"
+        </div>
+      )}
+
+      {/* Loading Skeletons */}
+      {loading ? (
+        <div className="ordersSkeletonList">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="orderSkeletonCard" />
+          ))}
+        </div>
+      ) : loadError ? (
+        <div className="vEmptyCard">
+          <LuCircleAlert />
+          <h3>Unable to load your orders</h3>
+          <p>Please check your connection and try again.</p>
+          <button type="button" className="cta" onClick={loadOrders}>
+            Retry
+          </button>
+        </div>
+      ) : orders.length === 0 ? (
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="vEmptyCard"
+        >
+          <LuPackage />
+          <h3>No orders yet</h3>
+          <p>
+            Once you place an order, you can track its craftsmanship, shipping,
+            and delivery here.
+          </p>
+          <Link className="cta" to="/collections">
+            Explore collections
+          </Link>
+        </motion.div>
+      ) : filteredOrders.length === 0 ? (
+        <div className="vEmptyCard">
+          <LuSearch />
+          <h3>No matching orders</h3>
+          <p>Try adjusting your search or status filter.</p>
+          <button
+            type="button"
+            className="cta"
+            onClick={() => {
+              setSearch("");
+              setStatusFilter("All");
+            }}
           >
-            <div className="w-24 h-24 rounded-3xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 mb-1 shadow-xl shadow-blue-500/5">
-              <LuPackage className="w-12 h-12" />
-            </div>
-            <p className="text-white text-xl font-semibold">No orders yet</p>
-            <p className="text-slate-400 text-sm text-center">Your orders will appear here once you place one</p>
-          </motion.div>
-        ) : (
-          <motion.div
-            initial="hidden"
-            animate="visible"
-            variants={{ hidden: {}, visible: { transition: { staggerChildren: 0.08 } } }}
-            className="flex flex-col gap-5"
-          >
-            {orders.map((order, orderIdx) => (
-              <motion.div
+            Clear filters
+          </button>
+        </div>
+      ) : (
+        <motion.div
+          initial="hidden"
+          animate="visible"
+          variants={{
+            hidden: {},
+            visible: { transition: { staggerChildren: 0.06 } },
+          }}
+          className="ordersList"
+        >
+          {filteredOrders.map((order, orderIdx) => {
+            const isExpanded = expandedId === order._id;
+            const canCancel = ["Order Placed", "Packing"].includes(order.status);
+            const canReturn = order.status === "Delivered";
+            const itemsSubtotal = (order.items || []).reduce(
+              (sum, item) =>
+                sum + Number(item.price || 0) * Number(item.quantity || 1),
+              0,
+            );
+            const shippingFee = Math.max(
+              0,
+              Number(order.amount || 0) - itemsSubtotal,
+            );
+
+            return (
+              <motion.article
                 key={order._id || orderIdx}
-                variants={{ hidden: { opacity: 0, y: 20 }, visible: { opacity: 1, y: 0 } }}
-                className="bg-slate-800/40 border border-slate-700/50 rounded-2xl p-5 hover:border-slate-600 transition-colors"
+                variants={{
+                  hidden: { opacity: 0, y: 16 },
+                  visible: { opacity: 1, y: 0 },
+                }}
+                className="orderCard"
               >
-                {/* Order header */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-                  <div>
-                    <p className="text-slate-400 text-xs font-mono">Order #{order._id?.slice(-8)}</p>
-                    <p className="text-slate-500 text-xs mt-0.5">
-                      {new Date(order.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}
-                    </p>
+                {/* Header */}
+                <div className="orderCardHead">
+                  <div className="orderIdGroup">
+                    <span className="orderId">
+                      Order #{order._id?.slice(-8).toUpperCase()}
+                    </span>
+                    <span className="orderDate">
+                      Placed on{" "}
+                      {new Date(order.date).toLocaleDateString("en-IN", {
+                        day: "numeric",
+                        month: "long",
+                        year: "numeric",
+                      })}
+                    </span>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <span className={`text-xs px-2.5 py-1 rounded-full font-medium inline-flex items-center gap-1.5 ${
-                      order.payment ? 'bg-green-500/10 text-green-400 border border-green-500/30' : 'bg-yellow-500/10 text-yellow-400 border border-yellow-500/30'
-                    }`}>
+
+                  <div className="orderBadges">
+                    <span className={`statusBadge ${getStatusTone(order.status)}`}>
+                      {order.status}
+                    </span>
+                    <span className={`payBadge ${order.payment ? "paid" : "pending"}`}>
                       {order.payment ? (
-                        <><LuCircleCheck className="w-3.5 h-3.5" /> Paid</>
+                        <>
+                          <LuCircleCheck /> Paid
+                        </>
                       ) : (
-                        <><LuClock className="w-3.5 h-3.5" /> Pending</>
+                        <>
+                          <LuClock /> {order.paymentMethod === "COD" ? "Pay on Delivery" : "Pending"}
+                        </>
                       )}
                     </span>
-                    <span className="text-white font-bold text-sm">
-                      {currency} {order.amount?.toLocaleString('en-IN')}
-                    </span>
+                    <strong className="orderAmount">{money(order.amount)}</strong>
                   </div>
                 </div>
 
                 {/* Items */}
-                <div className="flex flex-col gap-3 mb-5">
-                  {order.items?.map((item, itemIdx) => {
-                    const productData = products.find(p => p._id === item._id);
+                <div className="orderItems">
+                  {(order.items || []).map((item, itemIdx) => {
+                    const productData = products.find(
+                      (p) => p._id === item._id,
+                    );
+                    const img = item.image1 || productData?.image1;
                     return (
-                      <div key={itemIdx} className="flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-lg overflow-hidden bg-slate-700 shrink-0">
-                          {(item.image1 || productData?.image1) && (
+                      <div key={itemIdx} className="orderItemRow">
+                        <Link
+                          to={`/productdetails/${item._id}`}
+                          className="orderThumb"
+                        >
+                          {img && (
                             <img
-                              src={item.image1 || productData?.image1}
+                              src={small(img)}
                               alt={item.name}
                               referrerPolicy="no-referrer-when-downgrade"
-                              className="w-full h-full object-cover"
                             />
                           )}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-white text-sm font-medium truncate">{item.name}</p>
-                          <p className="text-slate-400 text-xs">
-                            {currency} {item.price} · Qty {item.quantity} · Size {item.size}
+                        </Link>
+                        <div className="orderItemMeta">
+                          <Link to={`/productdetails/${item._id}`}>
+                            <h4>{item.name}</h4>
+                          </Link>
+                          <p>
+                            Size {item.size}
+                            {item.color ? ` · ${item.color}` : ""} · Qty{" "}
+                            {item.quantity}
                           </p>
                         </div>
+                        <span className="orderItemPrice">
+                          {money((item.price || 0) * (item.quantity || 1))}
+                        </span>
                       </div>
                     );
                   })}
                 </div>
 
                 {/* Timeline */}
-                <div className="pb-7">
-                  <p className="text-slate-500 text-xs uppercase tracking-widest mb-2">Order Status</p>
-                  <OrderTimeline status={order.status} />
+                <div className="orderTimelineWrap">
+                  <OrderTimeline
+                    status={order.status}
+                    cancelledAt={order.cancelledAt}
+                    returnRequestedAt={order.returnRequestedAt}
+                  />
                 </div>
 
-                {/* Footer */}
-                <div className="flex items-center justify-between pt-3 border-t border-slate-700/50 mt-2">
-                  <span className="text-slate-400 text-xs">{order.paymentMethod}</span>
+                {/* Expandable Details */}
+                <AnimatePresence>
+                  {isExpanded && (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }}
+                      className="orderDetailsDrawer"
+                    >
+                      <div className="orderDetailsGrid">
+                        <div>
+                          <h5>
+                            <LuMapPin /> Delivery Address
+                          </h5>
+                          <p>
+                            <strong>
+                              {order.address?.firstName}{" "}
+                              {order.address?.lastName}
+                            </strong>
+                            <br />
+                            {order.address?.street}
+                            <br />
+                            {order.address?.city}, {order.address?.state}{" "}
+                            &ndash; {order.address?.pinCode}
+                            <br />
+                            {order.address?.country || "India"} · +91{" "}
+                            {order.address?.phone}
+                          </p>
+                        </div>
+
+                        <div>
+                          <h5>
+                            <LuCreditCard /> Payment &amp; Breakdown
+                          </h5>
+                          <div className="breakdownList">
+                            <p>
+                              <span>Payment Method</span>
+                              <b>{order.paymentMethod}</b>
+                            </p>
+                            <p>
+                              <span>Items Subtotal</span>
+                              <b>{money(itemsSubtotal)}</b>
+                            </p>
+                            <p>
+                              <span>Shipping</span>
+                              <b>{shippingFee ? money(shippingFee) : "Free"}</b>
+                            </p>
+                            <p className="breakdownTotal">
+                              <span>Total Paid / Due</span>
+                              <strong>{money(order.amount)}</strong>
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                {/* Actions Footer */}
+                <div className="orderCardFoot">
                   <button
-                    onClick={loadOrders}
-                    className="text-xs text-blue-400 hover:text-blue-300 transition-colors flex items-center gap-1 cursor-pointer"
+                    type="button"
+                    className="vTextBtn"
+                    onClick={() =>
+                      setExpandedId(isExpanded ? null : order._id)
+                    }
                   >
-                    <LuRefreshCw className="w-3 h-3" /> Track Order
+                    {isExpanded ? <LuChevronUp /> : <LuChevronDown />}
+                    {isExpanded ? "Hide Details" : "Order Details"}
                   </button>
+
+                  <div className="orderActionBtns">
+                    <button
+                      type="button"
+                      className="vOutlineBtn sm"
+                      onClick={() => downloadInvoice(order)}
+                    >
+                      <LuFileText /> Invoice
+                    </button>
+
+                    <button
+                      type="button"
+                      className="vOutlineBtn sm"
+                      disabled={trackingId === order._id}
+                      onClick={() => handleTrackOrder(order._id)}
+                    >
+                      <LuRefreshCw
+                        className={trackingId === order._id ? "spinIcon" : ""}
+                      />{" "}
+                      Track Order
+                    </button>
+
+                    {canCancel && (
+                      <button
+                        type="button"
+                        className="vDangerBtn sm"
+                        onClick={() => {
+                          setActionReason("");
+                          setActionModal({ type: "cancel", order });
+                        }}
+                      >
+                        <LuX /> Cancel Order
+                      </button>
+                    )}
+
+                    {canReturn && (
+                      <button
+                        type="button"
+                        className="vOutlineBtn sm"
+                        onClick={() => {
+                          setActionReason("");
+                          setActionModal({ type: "return", order });
+                        }}
+                      >
+                        <LuRotateCcw /> Return
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </motion.div>
-            ))}
-          </motion.div>
-        )}
-      </div>
-    </div>
+              </motion.article>
+            );
+          })}
+        </motion.div>
+      )}
+
+      {/* Cancel / Return Modal */}
+      {actionModal && (
+        <Panel
+          label={
+            actionModal.type === "cancel" ? "Cancel Order" : "Request Return"
+          }
+          close={() => !actionBusy && setActionModal(null)}
+        >
+          <div className="orderActionModal">
+            <p className="vEyebrow">
+              Order #{actionModal.order._id?.slice(-8).toUpperCase()}
+            </p>
+            <h3>
+              {actionModal.type === "cancel"
+                ? "Cancel this order?"
+                : "Request a return"}
+            </h3>
+            <p>
+              {actionModal.type === "cancel"
+                ? "Your items will be released back to inventory immediately."
+                : "Our concierge team will arrange a pickup for your delivered piece."}
+            </p>
+            <textarea
+              rows={3}
+              value={actionReason}
+              onChange={(e) => setActionReason(e.target.value)}
+              placeholder={
+                actionModal.type === "cancel"
+                  ? "Optional reason for cancellation..."
+                  : "Tell us the reason for return (size fit, damaged, etc.)..."
+              }
+            />
+            <div className="modalBtns">
+              <button
+                type="button"
+                className="vOutlineBtn"
+                disabled={actionBusy}
+                onClick={() => setActionModal(null)}
+              >
+                Keep Order
+              </button>
+              <button
+                type="button"
+                className="cta"
+                disabled={actionBusy}
+                onClick={handleConfirmAction}
+              >
+                {actionBusy
+                  ? "Submitting..."
+                  : actionModal.type === "cancel"
+                    ? "Confirm Cancellation"
+                    : "Submit Return Request"}
+              </button>
+            </div>
+          </div>
+        </Panel>
+      )}
+    </main>
   );
 }
-
-export default Order;

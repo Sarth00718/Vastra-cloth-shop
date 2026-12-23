@@ -71,11 +71,16 @@ export default function Collections() {
         controller.signal,
       )
       .then((data) => {
-        receive((prev) =>
-          page > 1 && prev?.key === key
-            ? { ...data, key, products: [...prev.products, ...data.products] }
-            : { ...data, key },
-        );
+        receive((prev) => {
+          if (page > 1 && prev?.key === key) {
+            const merged = [...prev.products, ...data.products];
+            const unique = [
+              ...new Map(merged.map((p) => [p._id, p])).values(),
+            ];
+            return { ...data, key, products: unique };
+          }
+          return { ...data, key };
+        });
       })
       .catch(() => {
         if (!controller.signal.aborted && page === 1)
@@ -93,6 +98,7 @@ export default function Collections() {
       : remote.products
     : products.filter(
         (p) =>
+          !p.tags?.includes("sample") &&
           matches(p, query) &&
           Object.keys(filters).every(
             (k) => !params.get(k) || [p[k]].flat().includes(params.get(k)),

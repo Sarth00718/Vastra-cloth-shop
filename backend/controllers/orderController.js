@@ -248,6 +248,102 @@ export const userOrder = asyncHandler(async (req, res) => {
   return sendSuccess(res, { orders });
 });
 
+// ─── USER: SINGLE ORDER / TRACK ──────────────────────────────────────────────
+export const getOrderById = asyncHandler(async (req, res) => {
+  const { orderId } = req.params;
+  if (!/^[a-f0-9]{24}$/i.test(orderId)) {
+    return sendError(res, "Invalid order ID", 400);
+  }
+  const order = await Order.findOne({ _id: orderId, userId: req.userId }).lean();
+  if (!order) return sendError(res, "Order not found", 404);
+  return sendSuccess(res, { order });
+});
+
+// ─── USER: CANCEL ORDER ───────────────────────────────────────────────────────
+export const cancelOrder = asyncHandler(async (req, res) => {
+  const { orderId } = req.params;
+  if (!/^[a-f0-9]{24}$/i.test(orderId)) {
+    return sendError(res, "Invalid order ID", 400);
+  }
+  const reason = String(req.body?.reason || "Cancelled by customer").trim().slice(0, 240);
+
+  const updated = await Order.db.transaction(async (session) => {
+    const order = await Order.findOneAndUpdate(
+      {
+        _id: orderId,
+        userId: req.userId,
+        status: { $in: ["Order Placed", "Packing"] },
+      },
+      {
+        $set: {
+          status: "Cancelled",
+          cancelReason: reason,
+          cancelledAt: Date.now(),
+        },
+      },
+      { new: true, session },
+    );
+
+    if (!order) return null;
+
+    for (const line of order.items || []) {
+      if (!line?._id || !Number.isInteger(line.quantity) || line.quantity < 1) continue;
+      await Product.updateOne(
+        { _id: line._id },
+        { $inc: { stock: line.quantity } },
+        { session },
+      );
+    }
+
+    return order;
+  });
+
+  if (!updated) {
+    const exists = await Order.findOne({ _id: orderId, userId: req.userId }).lean();
+    if (!exists) return sendError(res, "Order not found", 404);
+    return sendError(
+      res,
+      `Order cannot be cancelled once it is ${exists.status}`,
+      400,
+    );
+  }
+
+  return sendSuccess(res, { order: updated }, "Order cancelled successfully");
+});
+
+// ─── USER: REQUEST RETURN ─────────────────────────────────────────────────────
+export const returnOrder = asyncHandler(async (req, res) => {
+  const { orderId } = req.params;
+  if (!/^[a-f0-9]{24}$/i.test(orderId)) {
+    return sendError(res, "Invalid order ID", 400);
+  }
+  const reason = String(req.body?.reason || "Return requested by customer").trim().slice(0, 240);
+
+  const order = await Order.findOneAndUpdate(
+    {
+      _id: orderId,
+      userId: req.userId,
+      status: "Delivered",
+    },
+    {
+      $set: {
+        status: "Return Requested",
+        returnReason: reason,
+        returnRequestedAt: Date.now(),
+      },
+    },
+    { new: true },
+  );
+
+  if (!order) {
+    const exists = await Order.findOne({ _id: orderId, userId: req.userId }).lean();
+    if (!exists) return sendError(res, "Order not found", 404);
+    return sendError(res, "Only delivered orders can be returned", 400);
+  }
+
+  return sendSuccess(res, { order }, "Return request submitted");
+});
+
 // ─── ADMIN: ALL ORDERS ────────────────────────────────────────────────────────
 export const allOrders = asyncHandler(async (req, res) => {
   const { page = 1, limit = 20, status, search } = req.query;
@@ -281,6 +377,9 @@ export const updateStatus = asyncHandler(async (req, res) => {
     "Shipped",
     "Out for delivery",
     "Delivered",
+    "Cancelled",
+    "Return Requested",
+    "Returned",
   ];
   if (!validStatuses.includes(status))
     return sendError(res, "Invalid status", 400);
