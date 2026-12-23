@@ -18,11 +18,15 @@
   letter-spacing: .19em;
   padding-left: .19em;
 }
-.vastra-splash::before,
+.vastra-splash .vastra-bloom {
+  width: clamp(5.75rem, 14vw, 8rem);
+  height: auto;
+  display: block;
+}
 .vastra-section::before {
   content: "";
-  width: clamp(5.75rem, 14vw, 8rem);
-  aspect-ratio: 144 / 110;
+  width: 4.5rem;
+  height: 3.45rem;
   background: center / contain no-repeat url("/vastra-bloom.svg");
 }
 .vastra-splash::after {
