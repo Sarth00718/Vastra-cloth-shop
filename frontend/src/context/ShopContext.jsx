@@ -1,5 +1,5 @@
 import { useLocation } from "react-router-dom";
-import { preview, looks } from "../boutique/catalog";
+import { preview } from "../boutique/catalog";
 const guestKey = preview ? "vastra_lookbook_bag" : "vastra_guest_cart";
 import {
   createContext,
@@ -10,20 +10,14 @@ import {
 } from "react";
 import toast from "react-hot-toast";
 import { userDataContext } from "./UserContext";
+import { loadStorefront } from "../services/storefront";
 import { productService } from "../services/productService";
 import { cartService } from "../services/cartService";
 import { wishlistService } from "../services/wishlistService";
 
 // ─── CONSTANTS ────────────────────────────────────────────────────────────────
-const SHOP_CONFIG = { name: "Vastra", currency: "₹", deliveryFee: 10 };
+const SHOP_CONFIG = { currency: "₹", deliveryFee: 10 };
 
-const CATEGORIES = [
-  { name: "Men", subcategories: ["Sarees","Lehengas","Kurtas","Kurta sets","Sherwanis","Jackets"] },
-  { name: "Women", subcategories: ["Sarees","Lehengas","Kurtas","Kurta sets","Sherwanis","Jackets"] },
-  { name: "Kids", subcategories: ["Sarees","Lehengas","Kurtas","Kurta sets","Sherwanis","Jackets"] },
-];
-
-// ─── HELPERS ──────────────────────────────────────────────────────────────────
 const getCartCount = (cartItem) => {
   return Object.values(cartItem || {}).reduce((total, sizes) => {
     return (
@@ -53,6 +47,8 @@ export const shopDataContext = createContext();
 function ShopContext({ children }) {
   const { user } = useContext(userDataContext);
 
+  const [content, setContent] = useState(null);
+  const [storeError, setStoreError] = useState(false);
   const [products, setProducts] = useState([]);
   const [cartItem, setCartItem] = useState(() => {
     try {
@@ -72,12 +68,12 @@ function ShopContext({ children }) {
   const getProducts = useCallback(async () => {
     setProductsLoading(true);
     try {
-      const result = preview
-        ? { products: looks }
-        : await productService.getProducts();
-      setProducts(result.products);
-    } catch (error) {
-      console.error("Error fetching products:", error);
+      setStoreError(false);
+      const data = await loadStorefront();
+      setContent(data.content);
+      setProducts(data.products);
+    } catch {
+      setStoreError(true);
     } finally {
       setProductsLoading(false);
     }
@@ -284,7 +280,7 @@ function ShopContext({ children }) {
     .sort()
     .join(",");
   useEffect(() => {
-    if (preview || !ids || productsLoading) return;
+    if (!ids || productsLoading) return;
     const controller = new AbortController();
     productService
       .getProducts({ ids, limit: 200 }, controller.signal)
@@ -302,8 +298,10 @@ function ShopContext({ children }) {
   }, [ids, productsLoading]);
   // ─── VALUE ───────────────────────────────────────────────────────────────────
   const value = {
-    shopName: SHOP_CONFIG.name,
-    categories: CATEGORIES,
+    shopName: content?.brand,
+    content,
+    storeError,
+    categories: content?.categories || [],
     currency: SHOP_CONFIG.currency,
     delivery_fee: SHOP_CONFIG.deliveryFee,
     products,

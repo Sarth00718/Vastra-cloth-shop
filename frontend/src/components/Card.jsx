@@ -17,7 +17,7 @@ export function CardSkeleton() {
 }
 
 // ─── CARD ────────────────────────────────────────────────────────────────────
-function Card({ id, name, price, image, category, subCategory, sizes = [] }) {
+function Card({ id, name, price, image, category, sizes = [] }) {
   const navigate = useNavigate();
   const { currency, wishlist, toggleWishlist, addToCart } = useContext(shopDataContext);
   const [imgLoaded, setImgLoaded] = useState(false);

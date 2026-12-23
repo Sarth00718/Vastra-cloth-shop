@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef } from "react";
+import { lazy, Suspense, useState, useContext, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { LuHeart, LuX } from "react-icons/lu";
 import { shopDataContext } from "../context/ShopContext";
@@ -70,15 +70,26 @@ export function Save({ p }) {
     </button>
   );
 }
-export function Grid({ items }) {
+const Preview = lazy(() =>
+  import("../pages/ProductDetails").then((m) => ({ default: m.Item })),
+);
+export function Grid({ items, saved }) {
+  const [active, open] = useState(null);
   return (
     <div className="vgrid">
+      {active && (
+        <Panel label={active.name} close={() => open(null)}>
+          <Suspense>
+            <Preview p={active} compact />
+          </Suspense>
+        </Panel>
+      )}
       {items.map((p) => (
         <article key={p._id}>
           <Link to={"/productdetails/" + p._id}>
             <div className="frame">
               <img loading="lazy" src={small(p.image1)} alt={p.name} />
-              {p.image2 && (
+              {p.image2 && p.image2 !== p.image1 && (
                 <img
                   className="alt"
                   loading="lazy"
@@ -89,8 +100,12 @@ export function Grid({ items }) {
             </div>
             <h3>{p.name}</h3>
             <p>{[p.fabric, p.color, p.occasion].filter(Boolean).join(" · ")}</p>
+            {p.tags?.includes("sample") && <small>Sample · </small>}
             <b>{p.stock === 0 ? "Sold out" : money(p.price)}</b>
           </Link>
+          <button className="quick" onClick={() => open(p)}>
+            {saved ? "Choose size & add to bag" : "Quick view"}
+          </button>
           <Save p={p} />
         </article>
       ))}

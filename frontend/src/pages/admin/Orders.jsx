@@ -1,4 +1,4 @@
-import { useState, useEffect, useContext, useMemo } from 'react';
+import { useCallback, useState, useEffect, useContext, useMemo } from 'react';
 import AdminLayout from '../../components/admin/AdminLayout';
 import axios from 'axios';
 import { authDataContext } from '../../context/AuthContext';
@@ -44,7 +44,7 @@ function Orders() {
   const { serverurl } = useContext(authDataContext);
   const PER_PAGE = 10;
 
-  const fetchAllOrders = async () => {
+  const fetchAllOrders = useCallback(async () => {
     setLoading(true);
     try {
       const result = await axios.post(`${serverurl}/api/order/allorder?limit=500`, {}, {
@@ -53,12 +53,12 @@ function Orders() {
       });
       const data = result.data.orders || result.data;
       setOrders(Array.isArray(data) ? data : []);
-    } catch (_error) {
+    } catch {
       toast.error('Failed to fetch orders.');
     } finally {
       setLoading(false);
     }
-  };
+  },[serverurl]);
 
   const statusHandler = async (orderId, status) => {
     try {
@@ -73,7 +73,7 @@ function Orders() {
     }
   };
 
-  useEffect(() => { fetchAllOrders(); }, []);
+  useEffect(() => { fetchAllOrders(); }, [fetchAllOrders]);
 
   const filteredOrders = useMemo(() => {
     let result = orders;

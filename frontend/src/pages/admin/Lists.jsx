@@ -1,5 +1,5 @@
 import adminApi from "../../services/admin/adminApi";
-import { useState, useEffect, useContext, useMemo, useRef } from "react";
+import { useCallback, useState, useEffect, useContext, useMemo, useRef } from "react";
 import AdminLayout from "../../components/admin/AdminLayout";
 import axios from "axios";
 import { authDataContext } from "../../context/AuthContext";
@@ -28,7 +28,7 @@ function Lists() {
   const loaderRef = useRef(null);
   const { serverurl } = useContext(authDataContext);
 
-  const fetchList = async () => {
+  const fetchList = useCallback(async () => {
     setLoading(true);
     try {
       const response = await axios.get(`${serverurl}/api/product/list`, {
@@ -37,12 +37,12 @@ function Lists() {
       });
       const products = response.data.data || response.data.products || [];
       setList(products);
-    } catch (_error) {
+    } catch {
       toast.error("Failed to fetch products.");
     } finally {
       setLoading(false);
     }
-  };
+  },[serverurl]);
 
   function stockControl(item) {
     return (
@@ -102,7 +102,7 @@ function Lists() {
 
   useEffect(() => {
     fetchList();
-  }, []);
+  }, [fetchList]);
 
   const categories = ["All", ...new Set(list.map((p) => p.category))];
 

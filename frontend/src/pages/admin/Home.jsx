@@ -1,4 +1,4 @@
-import { useState, useEffect, useContext } from 'react';
+import { useCallback, useState, useEffect, useContext } from 'react';
 import AdminLayout from '../../components/admin/AdminLayout';
 import axios from 'axios';
 import { authDataContext } from '../../context/AuthContext';
@@ -45,7 +45,7 @@ function Home() {
   const [loading, setLoading] = useState(true);
   const { serverurl } = useContext(authDataContext);
 
-  const fetchAnalytics = async () => {
+  const fetchAnalytics = useCallback(async () => {
     setLoading(true);
     try {
       // Try analytics endpoint first
@@ -103,11 +103,11 @@ function Home() {
     } finally {
       setLoading(false);
     }
-  };
+  },[serverurl]);
 
   useEffect(() => {
     fetchAnalytics();
-  }, []);
+  }, [fetchAnalytics]);
 
   const statusPieData = analytics?.statusBreakdown?.map(s => ({
     name: s._id,

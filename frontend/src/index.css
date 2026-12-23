@@ -3,4 +3,6 @@
 @import "@fontsource/manrope/latin-600.css";
 @import "@fontsource/cormorant-garamond/latin-500.css";
 @import "@fontsource/cormorant-garamond/latin-500-italic.css";
+@import "@fontsource/manrope/latin-800.css";
+@import "@fontsource/anton/latin-400.css";
 @layer base{::selection{background:#ba934b;color:#30231e}body{background:#faf7f0;color:#30231e;font:400 15px/1.6 Manrope,sans-serif}button,select{cursor:pointer}button:disabled{opacity:.5;cursor:default}input,textarea,select{color:inherit}button:focus-visible,a:focus-visible{outline:2px solid #ba934b;outline-offset:4px}}

@@ -1,3 +1,4 @@
+import storefrontRoutes from './routes/storefront.js';
 import { paymentWebhook } from './controllers/orderController.js';
 import express from 'express';
 import dotenv from 'dotenv';
@@ -40,6 +41,7 @@ app.use(express.json());
 app.get('/health', (req, res) => res.json({ status: 'ok', timestamp: new Date().toISOString() }));
 
 // ─── ROUTES ───────────────────────────────────────────────────────────────────
+app.use('/api/storefront', storefrontRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/user', userRoutes);
 app.use('/api/product', productRoutes);

@@ -3,6 +3,7 @@ import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { useContext, lazy, Suspense } from "react";
 import "./App.css";
 import "./boutique/style.css";
+import "./boutique/house.css";
 import { Toaster } from "react-hot-toast";
 import { userDataContext } from "./context/UserContext";
 import Nav from "./components/Nav";
@@ -27,6 +28,7 @@ const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 // ─── ADMIN LAZY ROUTES ────────────────────────────────────────────────────────
+const StoreEditor = lazy(()=>import("./pages/admin/StoreEditor"));
 const AdminHome = lazy(() => import("./pages/admin/Home"));
 const AdminAdd = lazy(() => import("./pages/admin/Add"));
 const AdminLists = lazy(() => import("./pages/admin/Lists"));
@@ -171,6 +173,7 @@ function App() {
             <Route path="/wishlist" element={<Wishlist />} />
 
             {/* Admin Protected routes */}
+<Route path="/admin/storefront" element={<AdminProtectedRoute><StoreEditor/></AdminProtectedRoute>}/>
             <Route
               path="/admin"
               element={

@@ -1,0 +1,281 @@
+.bar {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92%, 1330px);
+  padding: 0 clamp(22px, 2.2vw, 36px);
+  height: 64px;
+  justify-content: space-between;
+  z-index: 40;
+  background: rgba(32, 15, 12, 0.76);
+  backdrop-filter: blur(18px);
+  border: 1px solid #e4c68c9c;
+  border-radius: 60px;
+  color: white;
+  transition:
+    height 0.35s,
+    top 0.35s,
+    background 0.35s,
+    color 0.35s,
+    box-shadow 0.35s;
+}
+.bar.solid {
+  top: 12px;
+  height: 58px;
+  background: white;
+  color: #181818;
+  border-color: var(--line);
+  box-shadow: 0 5px 24px #28080f12;
+}
+.bar .logo {
+  color: inherit;
+  font-size: clamp(21px, 1.72vw, 26px);
+  letter-spacing: 0.13em;
+  gap: 7px;
+}
+.bar .logo svg {
+  width: 27px;
+  color: var(--light);
+}
+.bar.solid .logo,
+.bar.solid .tools > *:hover {
+  color: var(--wine);
+}
+.bar.solid .logo svg {
+  color: var(--gold);
+}
+.bar nav {
+  font-size: clamp(13px, 1vw, 15px);
+  font-weight: 600;
+  gap: clamp(3px, 0.55vw, 12px);
+}
+.bar nav > * {
+  padding: 7px clamp(8px, 0.7vw, 13px);
+  border-radius: 40px;
+  transition: 0.23s;
+  white-space: nowrap;
+}
+.bar nav > *:is(:hover, [aria-expanded="true"]) {
+  color: var(--light);
+}
+.bar.solid nav > *:is(:hover, [aria-expanded="true"]) {
+  color: var(--wine);
+}
+.bar nav > [aria-current] {
+  background: #e4c68c22;
+  box-shadow: inset 0 -2px var(--gold);
+  color: inherit;
+}
+.bar.solid nav > [aria-current] {
+  color: var(--wine);
+}
+.tools {
+  gap: clamp(13px, 1.3vw, 22px);
+}
+.tools > * {
+  transition: 0.2s;
+}
+.tools > *:hover {
+  color: var(--light);
+  transform: translateY(-2px);
+}
+.menuBridge {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 100%;
+  padding-top: 10px;
+}
+.collectionMenu {
+  padding: 22px 26px;
+  display: flex;
+  gap: 22px;
+  max-height: 75svh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  background: white;
+  color: #181818;
+  box-shadow: 0 14px 42px #28080f18;
+  border-radius: 18px;
+  animation: rise 0.25s both;
+}
+.collectionMenu > div {
+  flex: 1;
+  border-right: 1px solid var(--line);
+}
+.collectionMenu h3,
+.heritageFoot h2,
+.searchChips span {
+  font:
+    800 11px Manrope,
+    sans-serif;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--wine);
+  margin-bottom: 19px;
+}
+.collectionMenu > div a {
+  display: block;
+  font-size: 14px;
+  margin: 11px 0;
+  width: fit-content;
+  max-width: 94%;
+  overflow-wrap: anywhere;
+  background: linear-gradient(var(--gold), var(--gold)) left bottom/0 1px
+    no-repeat;
+  transition: 0.22s;
+}
+.collectionMenu > div a:hover {
+  color: var(--wine);
+  background-size: 100% 1px;
+}
+.menuPhoto {
+  width: 32%;
+  min-height:150px;
+  position: relative;
+  overflow: hidden;
+}
+.menuPhoto img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position:50% 21%;
+}
+.menuPhoto span {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 42px 18px 12px;
+  color: white;
+  background: linear-gradient(transparent, #15080bbd);
+  font: italic 30px var(--serif);
+}
+.drawer {
+  justify-items: stretch;
+}
+.drawer summary {
+  cursor: pointer;
+}
+.drawer .collectionMenu {
+  display: block;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+}
+.drawer .collectionMenu > div {
+  border: 0;
+  margin: 20px 0;
+}
+.drawer .menuPhoto {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+}
+.searchChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 16px;
+  align-items: center;
+}
+.searchChips > * {
+  font-size: 12px;
+  padding: 6px 12px;
+  background: var(--paper);
+  border-radius: 20px;
+}
+.searchChips span {
+  margin: 0;
+  background: none;
+}
+.searchChips a:hover,
+.searchChips button:hover {
+  color: var(--wine);
+}
+dialog:has(.finder) {
+  animation: rise 0.28s both;
+}
+@media (max-width: 1050px) {
+  .bar,
+  .bar.solid {
+    height: 62px;
+    top: 14px;
+  }
+  .tools {
+    gap: 18px;
+  }
+  .menuBridge {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  .bar,
+  .bar.solid {
+    height: 56px;
+    top: 12px;
+    padding: 0 4%;
+  }
+  .bar .logo {
+    font-size: 19px;
+    gap: 4px;
+  }
+  .bar .logo svg {
+    width: 24px;
+  }
+  .tools {
+    gap: 14px;
+  }
+}
+@media (max-width: 360px) {
+  .bar .logo {
+    font-size: 18px;
+  }
+  .tools {
+    gap: 10px;
+  }
+}
+
+.bar nav {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.bar .logo,
+.tools {
+  flex-shrink: 0;
+}
+.bar .logo {
+  max-width: 22%;
+  overflow: hidden;
+}
+.bar .tools svg {
+  width: 20px;
+  height: 20px;
+}
+.collectionMenu > div {
+  min-width: 0;
+}
+.collectionMenu h3 {
+  margin-bottom: 12px;
+}
+.drawer .collectionMenu {
+  max-height: none;
+}
+.drawer .menuPhoto img {
+  display: none;
+}
+.drawer .menuPhoto span {
+  position: static;
+  padding: 0;
+  background: none;
+  color: var(--wine);
+  font:
+    600 14px Manrope,
+    sans-serif;
+}
+@media (max-width: 1050px) {
+  .bar .logo {
+    max-width: 50%;
+  }
+}

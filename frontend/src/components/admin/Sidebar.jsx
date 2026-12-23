@@ -4,12 +4,13 @@ import { LuLayoutDashboard, LuCirclePlus, LuPackage, LuShoppingBag, LuGlobe } fr
 
 const NAV_ITEMS = [
   { label: 'Dashboard', icon: LuLayoutDashboard, path: '/admin' },
+  { label: 'Storefront', icon: LuGlobe, path: '/admin/storefront' },
   { label: 'Add Product', icon: LuCirclePlus, path: '/admin/add' },
   { label: 'Products', icon: LuPackage, path: '/admin/lists' },
   { label: 'Orders', icon: LuShoppingBag, path: '/admin/orders' },
 ];
 
-function SidebarContent({ pathname, onNavigate, onClose }) {
+function SidebarContent({ pathname, onNavigate }) {
   return (
     <div className="flex flex-col h-full justify-between">
       {/* Decorative gradient border */}

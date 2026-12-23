@@ -1,3 +1,4 @@
+import CollectionMenu from "./CollectionMenu";
 import { productService } from "../services/productService";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useContext, useEffect, useRef, useState } from "react";
@@ -16,7 +17,7 @@ import { authDataContext } from "../context/AuthContext";
 import { Lotus, Panel, collection } from "../boutique/UI";
 import { preview, small, money } from "../boutique/catalog";
 export default function Nav() {
-  const { getCardCount, wishlist, products, productsLoading } =
+  const { getCardCount, wishlist, products, productsLoading, content } =
     useContext(shopDataContext);
   const { user, setUser } = useContext(userDataContext);
   const { logoutUser } = useContext(authDataContext);
@@ -29,8 +30,12 @@ export default function Nav() {
   useEffect(() => {
     open("");
     setQ("");
-    window.scrollTo(0, 0);
-  }, [loc.pathname, loc.search]);
+    if (!loc.hash) window.scrollTo(0, 0);
+    else
+      document
+        .getElementById(loc.hash === "#couple" ? "wedding" : loc.hash.slice(1))
+        ?.scrollIntoView();
+  }, [loc.pathname, loc.search, loc.hash]);
   const [results, setResults] = useState(null);
   useEffect(() => {
     if (preview || panel !== "Search" || !query) {
@@ -55,31 +60,165 @@ export default function Nav() {
   }, [panel, query]);
   const remote = results?.query === query ? results : null;
   const searching = query && !preview ? !remote : productsLoading;
-  const suggestions =
-    panel !== "Search"
-      ? []
-      : (
-          remote?.products ??
-          (query ? products.filter((p) => matches(p, query)) : products)
-        ).slice(0, 5);
-  const menu = [
-    "Women",
-    "Men",
-    "Sarees",
-    "Wedding",
-    "Festive",
-    "All collections",
-  ].map((t) => (
-    <Link key={t} to={collection(t === "All collections" ? "" : t)}>
-      {t}
-    </Link>
-  ));
+  const local =
+    panel === "Search"
+      ? products.filter((p) => !query || matches(p, query))
+      : [];
+  const candidates = [
+    ...new Map(
+      [...local, ...(remote?.products || [])].map((p) => [p._id, p]),
+    ).values(),
+  ];
+  const suggestions = candidates
+    .sort(
+      (a, b) =>
+        Number(!!a.tags?.includes("sample")) -
+        Number(!!b.tags?.includes("sample")),
+    )
+    .slice(0, 5);
+  const [mega, display] = useState(""),
+    [solid, scroll] = useState(false);
+  const bar = useRef(),
+    drop = useRef(),
+    delay = useRef(),
+    trigger = useRef();
+  const [recent, remember] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("vastra-search"));
+      return Array.isArray(saved)
+        ? saved.filter((x) => typeof x === "string").slice(0, 5)
+        : [];
+    } catch {
+      return [];
+    }
+  });
+  function saveSearch() {
+    if (!query) return;
+    const next = [query, ...recent.filter((t) => t !== query)].slice(0, 5);
+    remember(next);
+    try {
+      localStorage.setItem("vastra-search", JSON.stringify(next));
+    } catch {
+      /* Private browsing */
+    }
+  }
+  function close() {
+    clearTimeout(delay.current);
+    display("");
+  }
+  function schedule(t, el) {
+    clearTimeout(delay.current);
+    delay.current = setTimeout(
+      () => {
+        trigger.current = el;
+        display(t);
+      },
+      t ? 145 : 240,
+    );
+  }
+  useEffect(() => {
+    const track = () => scroll(window.scrollY > 48);
+    const outside = (e) => {
+      if (!bar.current?.contains(e.target)) close();
+    };
+    const escape = (e) => {
+      if (e.key === "Escape" && mega) {
+        close();
+        trigger.current?.focus();
+      }
+    };
+    track();
+    window.addEventListener("scroll", track, { passive: true });
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      window.removeEventListener("scroll", track);
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+      clearTimeout(delay.current);
+    };
+  }, [mega]);
+  useEffect(() => {
+    close();
+  }, [panel, loc]);
+  const groups = content?.menus || [];
+  const active = groups.find((t) => t.label === mega);
+  const browse = (item) => (
+    <CollectionMenu
+      menu={item}
+      content={content}
+      menuRef={panel === "Browse" ? undefined : drop}
+      products={products}
+      close={() => {
+        close();
+        open("");
+      }}
+    />
+  );
+  const menu = groups.map((item) => {
+    const t = item.label;
+    const current = item.href === loc.pathname + loc.search + loc.hash;
+    if (!item.dropdown)
+      return (
+        <Link
+          key={t}
+          to={item.href}
+          aria-current={current ? "page" : undefined}
+          onMouseEnter={close}
+        >
+          {t}
+        </Link>
+      );
+    return panel === "Browse" ? (
+      <details key={t}>
+        <summary>{t}</summary>
+        {browse(item)}
+      </details>
+    ) : (
+      <button
+        key={t}
+        aria-expanded={mega === t}
+        aria-current={current ? "page" : undefined}
+        onMouseEnter={(e) => {
+          if (window.matchMedia("(hover:hover)").matches)
+            schedule(t, e.currentTarget);
+        }}
+        onClick={(e) => {
+          close();
+          trigger.current = e.currentTarget;
+          display(t);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            trigger.current = e.currentTarget;
+            display(t);
+            requestAnimationFrame(() =>
+              drop.current?.querySelector("a")?.focus(),
+            );
+          }
+        }}
+      >
+        {t}
+      </button>
+    );
+  });
   return (
     <>
-      <div className="notice">
-        ✧ Free shipping on orders of ₹999 and above ✧
-      </div>
-      <header className="bar">
+      <header
+        ref={bar}
+        className={
+          "bar " +
+          (solid || loc.pathname !== "/" || !content?.banners.length
+            ? "solid"
+            : "")
+        }
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) close();
+        }}
+        onMouseLeave={() => schedule("")}
+        onMouseEnter={() => clearTimeout(delay.current)}
+      >
         <button
           className="hamb"
           aria-label="Menu"
@@ -87,13 +226,27 @@ export default function Nav() {
         >
           <LuMenu />
         </button>
-        <Link className="logo" to="/">
+        <Link className="logo" onMouseEnter={close} to="/">
           <Lotus />
-          VASTRA
+          {content?.brand}
         </Link>
-        <nav>{menu}</nav>
-        <div className="tools">
-          <button aria-label="Search" onClick={() => open("Search")}>
+        <nav aria-label="Main">{panel !== "Browse" && menu}</nav>
+        {active && (
+          <div
+            className="menuBridge"
+            onMouseEnter={() => clearTimeout(delay.current)}
+          >
+            {browse(active)}
+          </div>
+        )}
+        <div className="tools" onMouseEnter={close}>
+          <button
+            aria-label="Search"
+            onClick={() => {
+              setQ("");
+              open("Search");
+            }}
+          >
             <LuSearch />
           </button>
           <button aria-label="Account" onClick={() => open("Account")}>
@@ -116,7 +269,12 @@ export default function Nav() {
             {panel}
           </h2>
           {panel === "Browse" && (
-            <div className="stack">
+            <div
+              className="stack drawer"
+              onClick={(e) => {
+                if (e.target.closest("a")) open("");
+              }}
+            >
               {menu}
               <Link to="/about">Our story</Link>
               <button onClick={() => open("Account")}>Account</button>
@@ -163,16 +321,26 @@ export default function Nav() {
                 onSubmit={(e) => {
                   e.preventDefault();
                   open("");
+                  saveSearch();
                   go(collection(query));
                 }}
               >
                 <LuSearch aria-hidden="true" />
                 <input
                   ref={searchInput}
+                  onKeyDown={(e) => {
+                    if (e.key === "ArrowDown") {
+                      e.preventDefault();
+                      e.currentTarget
+                        .closest("dialog")
+                        .querySelector(".result")
+                        ?.focus();
+                    }
+                  }}
                   enterKeyHint="search"
                   aria-label="Search looks"
                   value={q}
-                  placeholder="Style or colour"
+                  placeholder="Search by style, fabric or colour"
                   onChange={(e) => setQ(e.target.value)}
                 />
                 {q && (
@@ -191,6 +359,35 @@ export default function Nav() {
                   <LuArrowRight />
                 </button>
               </form>
+
+              <div className="searchChips">
+                {!query && recent.length > 0 && (
+                  <>
+                    <span>Recent</span>
+                    {recent.map((q) => (
+                      <button key={q} onClick={() => setQ(q)}>
+                        {q}
+                      </button>
+                    ))}
+                  </>
+                )}
+                {[...new Set(products.map((p) => p.subCategory))]
+                  .filter(
+                    (t) =>
+                      t &&
+                      (!query || t.toLowerCase().includes(query.toLowerCase())),
+                  )
+                  .slice(0, 5)
+                  .map((t) => (
+                    <Link
+                      key={t}
+                      to={"/collections?subCategory=" + encodeURIComponent(t)}
+                      onClick={() => open("")}
+                    >
+                      {t}
+                    </Link>
+                  ))}
+              </div>
               <div className="search-summary">
                 <span className="kicker" role="status">
                   {searching
@@ -199,17 +396,38 @@ export default function Nav() {
                       ? "Results"
                       : "Suggested pieces"}
                 </span>
-                <Link to={collection(query)} onClick={() => open("")}>
+                <Link
+                  to={collection(query)}
+                  onClick={() => {
+                    saveSearch();
+                    open("");
+                  }}
+                >
                   View all <LuArrowRight />
                 </Link>
               </div>
-              <div className="search-results">
+              <div
+                className="search-results"
+                onKeyDown={(e) => {
+                  if (["ArrowDown", "ArrowUp"].includes(e.key)) {
+                    e.preventDefault();
+                    const target =
+                      e.key === "ArrowDown"
+                        ? e.target.nextElementSibling
+                        : e.target.previousElementSibling;
+                    (target || searchInput.current).focus();
+                  }
+                }}
+              >
                 {suggestions.map((p) => (
                   <Link
                     className="result"
                     key={p._id}
                     to={"/productdetails/" + p._id}
-                    onClick={() => open("")}
+                    onClick={() => {
+                      saveSearch();
+                      open("");
+                    }}
                   >
                     <img src={small(p.image1)} alt="" />
                     <span>
@@ -218,7 +436,10 @@ export default function Nav() {
                         {[p.subCategory, p.color].filter(Boolean).join(" · ")}
                       </small>
                     </span>
-                    <b>{money(p.price)}</b>
+                    <b>
+                      {p.tags?.includes("sample") ? "Sample · " : ""}
+                      {money(p.price)}
+                    </b>
                   </Link>
                 ))}
                 {!searching && !suggestions.length && (
@@ -227,7 +448,7 @@ export default function Nav() {
                       ? "Search is unavailable. Please try again."
                       : query
                         ? "No matching pieces. Try another colour or style."
-                        : "Try searching for sarees, kurtas or lehengas."}
+                        : "Try another style or colour."}
                   </p>
                 )}
               </div>

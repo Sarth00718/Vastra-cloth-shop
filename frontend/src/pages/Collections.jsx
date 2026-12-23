@@ -10,8 +10,8 @@ export default function Collections() {
   const [params, set] = useSearchParams();
   const { products, productsLoading } = useContext(shopDataContext);
   const query = params.get("q") || "",
-    sort = params.get("sort"),
-    limit = Number(params.get("limit")) || 12;
+    sort = params.get("sort");
+  const [drawer, toggle] = useState(false);
   const filters = {
     category: "Department",
     subCategory: "Style",
@@ -120,62 +120,85 @@ export default function Collections() {
   return (
     <main className="wrap v page">
       <Title>{query || "All collections"}</Title>
-      <div className="filters">
-        {Object.entries(filters).map(([k, label]) => {
-          const options = [
-            ...new Set(
-              (remote?.facets?.[k] || products.flatMap((p) => p[k])).filter(
-                Boolean,
-              ),
-            ),
-          ];
-          return (
-            options.length > 0 && (
-              <select
-                key={k}
-                aria-label={label}
-                value={params.get(k) || ""}
-                onChange={(e) => change(k, e.target.value)}
-              >
-                <option value="">{label}</option>
-                {options.map((v) => (
-                  <option key={v}>{v}</option>
-                ))}
-              </select>
-            )
-          );
-        })}
-        <select
-          aria-label="Sort by"
-          value={sort || ""}
-          onChange={(e) => change("sort", e.target.value)}
-        >
-          <option value="">Newest first</option>
-          <option value="low">Price low to high</option>
-          <option value="high">Price high to low</option>
-        </select>
-        <Link to="/collections">Clear all</Link>
+      <div className="switches">
+        {["All", "Men", "Women"].map((g) => (
+          <button
+            key={g}
+            aria-pressed={(params.get("category") || "All") === g}
+            onClick={() => change("category", g === "All" ? "" : g)}
+          >
+            {g}
+          </button>
+        ))}
+        <button className="filterToggle" onClick={() => toggle(true)}>
+          Filters & sort
+        </button>
       </div>
-      {pending ? (
-        <CommonLoader label="Loading collection" />
-      ) : (
-        <>
-          <p className="meta">
-            {remote?.error
-              ? "Unable to load the collection"
-              : (remote?.total ?? list.length) + " pieces"}{" "}
-            {preview ? " · Lookbook preview · Sample prices" : ""}
-          </p>
-          <Grid items={preview ? list.slice(0, visibleCount) : list} />
-        </>
-      )}
-      {loadingMore && <CommonLoader label="Loading more" />}
-      {hasMore && <div ref={sentinelRef} aria-hidden="true" className="h-4" />}
-      {!pending && !list.length && (
-        <Link className="cta" to="/collections">
-          Browse all collections
-        </Link>
-      )}
+      <div className="listing">
+        <div className={"filters " + (drawer ? "shown" : "")}>
+          <button className="filterToggle" onClick={() => toggle(false)}>
+            Show results
+          </button>
+          {Object.entries(filters).map(([k, label]) => {
+            const options = [
+              ...new Set(
+                (remote?.facets?.[k] || products.flatMap((p) => p[k])).filter(
+                  Boolean,
+                ),
+              ),
+            ];
+            return (
+              options.length > 0 && (
+                <select
+                  key={k}
+                  aria-label={label}
+                  value={params.get(k) || ""}
+                  onChange={(e) => change(k, e.target.value)}
+                >
+                  <option value="">{label}</option>
+                  {options.map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+              )
+            );
+          })}
+          <select
+            aria-label="Sort by"
+            value={sort || ""}
+            onChange={(e) => change("sort", e.target.value)}
+          >
+            <option value="">Newest first</option>
+            <option value="low">Price low to high</option>
+            <option value="high">Price high to low</option>
+          </select>
+          <Link to="/collections">Clear all</Link>
+        </div>
+        <div>
+          {pending ? (
+            <CommonLoader label="Loading collection" />
+          ) : (
+            <>
+              <p className="meta">
+                {remote?.error
+                  ? "Unable to load the collection"
+                  : (remote?.total ?? list.length) + " pieces"}{" "}
+                {preview ? " · Lookbook preview · Sample prices" : ""}
+              </p>
+              <Grid items={preview ? list.slice(0, visibleCount) : list} />
+            </>
+          )}
+          {loadingMore && <CommonLoader label="Loading more" />}
+          {hasMore && (
+            <div ref={sentinelRef} aria-hidden="true" className="h-4" />
+          )}
+          {!pending && !list.length && (
+            <Link className="cta" to="/collections">
+              Browse all collections
+            </Link>
+          )}
+        </div>
+      </div>
     </main>
   );
 }

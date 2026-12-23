@@ -4,8 +4,8 @@ import { Link, useParams, useNavigate } from "react-router-dom";
 import { LuPlus, LuShoppingBag } from "react-icons/lu";
 import { shopDataContext } from "../context/ShopContext";
 import { Grid, Save, Panel, Title, collection } from "../boutique/UI";
-import { money, small, preview } from "../boutique/catalog";
-import toast from "react-hot-toast";
+import { money, small, preview, fullPhoto } from "../boutique/catalog";
+
 export default function Details() {
   const { productId } = useParams();
   const { products, productsLoading, addToRecentlyViewed, recentlyViewed } =
@@ -54,49 +54,68 @@ export default function Details() {
     </main>
   );
 }
-function Item({ p }) {
+export function Item({ p, compact, hanger }) {
   const { addToCart, cartItem } = useContext(shopDataContext);
   const [size, choose] = useState(p.sizes.length === 1 ? p.sizes[0] : ""),
     [active, set] = useState(p.image1),
     [zoom, toggle] = useState(false),
     [busy, wait] = useState(false);
   const go = useNavigate();
-  const images = [...new Set([p.image1, p.image2, p.image3, p.image4].filter(Boolean))];
-  async function add() {
-    if (!size) return toast.error("Select your size");
+  const [notice, notify] = useState("");
+  const images = [
+    ...new Set([p.image1, p.image2, p.image3, p.image4].filter(Boolean)),
+  ];
+  async function add(now = false) {
+    if (!size) return notify("Select your size");
     if (
       Object.values(cartItem[p._id] || {}).reduce((a, b) => a + b, 0) >= p.stock
     )
-      return toast.error("Stock limit reached");
+      return notify("Stock limit reached");
     wait(true);
     try {
       await addToCart(p._id, size);
-      go("/cart");
+      if (now) go("/placeorder");
+      else if (compact) {
+        notify("Added to bag");
+        wait(false);
+      } else go("/cart");
     } catch {
       wait(false);
     }
   }
   return (
-    <div className="detail">
+    <div className={compact ? "detail compact" : "detail"}>
       <div>
+        {hanger}
         <button
           className="full"
           aria-label="Enlarge photograph"
           onClick={() => toggle(true)}
         >
-          <img src={active} alt={p.name} />
+          <img
+            loading={compact ? "lazy" : "eager"}
+            key={active}
+            src={fullPhoto(active)}
+            alt={p.name}
+          />
           <LuPlus />
         </button>
         {images.length > 1 &&
           images.map((src) => (
             <button key={src} onClick={() => set(src)}>
-              <img className="thumb" src={small(src)} alt="Alternate view" />
+              <img
+                className="thumb"
+                src={small(src)}
+                alt={
+                  p.tags?.includes("sample") ? "Photo detail" : "Product image"
+                }
+              />
             </button>
           ))}
       </div>
       {zoom && (
         <Panel close={() => toggle(false)}>
-          <img className="enlarge" src={active} alt={p.name} />
+          <img className="enlarge" src={fullPhoto(active)} alt={p.name} />
         </Panel>
       )}
       <section>
@@ -106,26 +125,48 @@ function Item({ p }) {
         <h1>{p.name}</h1>
         <strong>{money(p.price)}</strong>
         <p>{[p.fabric, p.color, p.occasion].filter(Boolean).join(" · ")}</p>
-        <b>Select size</b>
+        {p.tags?.includes("sample") && <p>Sample photography and pricing</p>}
+        <b>Select size</b>{" "}
+        <small>{p.stock > 0 ? "In stock" : "Sold out"}</small>
         <div className="sizes">
           {p.sizes.map((s) => (
-            <button key={s} aria-pressed={size === s} onClick={() => choose(s)}>
+            <button
+              key={s}
+              aria-pressed={size === s}
+              onClick={() => {
+                choose(s);
+                notify("");
+              }}
+            >
               {s}
             </button>
           ))}
         </div>
+        <div role="status">{notice}</div>
         <div className="buy">
           <button
             className="cta"
             disabled={busy || p.stock === 0}
-            onClick={add}
+            onClick={() => add()}
           >
             <LuShoppingBag />
             {p.stock === 0 ? "Sold out" : "Add to bag"}
           </button>
           <Save p={p} />
         </div>
-        <details open>
+        {!preview && p.stock > 0 && (
+          <button className="instant" disabled={busy} onClick={() => add(true)}>
+            Buy now
+          </button>
+        )}
+        <details>
+          <summary>Size guide</summary>
+          <p>
+            {p.sizes.join(" / ")}. Check the garment description for
+            measurements or <Link to="/contact">ask us about fit</Link>.
+          </p>
+        </details>
+        <details open={!compact}>
           <summary>Product details</summary>
           <p>{p.description}</p>
         </details>

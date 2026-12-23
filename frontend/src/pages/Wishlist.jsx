@@ -8,10 +8,15 @@ export default function Wishlist() {
   return (
     <main className="v wrap page">
       <Title>Saved looks</Title>
+      {!wishlist.length && (
+        <p className="note">
+          Your favourites will appear here. Tap a heart to save a piece.
+        </p>
+      )}
       {productsLoading ? (
         <CommonLoader label="Loading saved looks" />
       ) : (
-        <Grid items={products.filter((p) => wishlist.includes(p._id))} />
+        <Grid saved items={products.filter((p) => wishlist.includes(p._id))} />
       )}
       <Link className="cta center" to="/collections">
         Explore all pieces

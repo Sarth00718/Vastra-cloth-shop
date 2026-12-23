@@ -1,3 +1,4 @@
+import { motion, AnimatePresence } from "framer-motion";
 import CommonLoader from "../components/CommonLoader";
 import { useContext } from "react";
 import { Link } from "react-router-dom";
@@ -27,43 +28,57 @@ export default function Cart() {
       ) : lines.length ? (
         <div className="bag">
           <section>
-            {lines.map(({ p, id, size, qty }) => {
-              const change = (n) => updateQuantity(id, size, n).catch(() => {});
-              return (
-                <div className="row" key={id + size}>
-                  {p && (
-                    <Link to={"/productdetails/" + id}>
-                      <img src={small(p.image1)} alt={p.name} />
-                    </Link>
-                  )}
-                  <div>
-                    <h3>{p?.name || "Unavailable piece"}</h3>
-                    {size} · {p?.color}
-                    <div className="qty">
-                      <button
-                        aria-label="Decrease"
-                        disabled={qty === 1}
-                        onClick={() => change(qty - 1)}
-                      >
-                        −
-                      </button>
-                      {qty}
-                      <button
-                        aria-label="Increase"
-                        disabled={!p || qty >= p.stock}
-                        onClick={() => change(qty + 1)}
-                      >
-                        +
+            <AnimatePresence>
+              {lines.map(({ p, id, size, qty }) => {
+                const change = (n) =>
+                  updateQuantity(id, size, n).catch(() => {});
+                return (
+                  <motion.div
+                    layout
+                    exit={{ opacity: 0, x: -35 }}
+                    className="row"
+                    key={id + size}
+                  >
+                    {p && (
+                      <Link to={"/productdetails/" + id}>
+                        <img src={small(p.image1)} alt={p.name} />
+                      </Link>
+                    )}
+                    <div>
+                      <h3>{p?.name || "Unavailable piece"}</h3>
+                      {size} · {p?.color}
+                      <div className="qty">
+                        <button
+                          aria-label="Decrease"
+                          disabled={qty === 1}
+                          onClick={() => change(qty - 1)}
+                        >
+                          −
+                        </button>
+                        <motion.span
+                          key={qty}
+                          initial={{ scale: 1.4 }}
+                          animate={{ scale: 1 }}
+                        >
+                          {qty}
+                        </motion.span>
+                        <button
+                          aria-label="Increase"
+                          disabled={!p || qty >= p.stock}
+                          onClick={() => change(qty + 1)}
+                        >
+                          +
+                        </button>
+                      </div>
+                      <button className="underline" onClick={() => change(0)}>
+                        Remove
                       </button>
                     </div>
-                    <button className="underline" onClick={() => change(0)}>
-                      Remove
-                    </button>
-                  </div>
-                  <b>{p && money(p.price * qty)}</b>
-                </div>
-              );
-            })}
+                    <b>{p && money(p.price * qty)}</b>
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
           </section>
           <aside>
             <h2>Order summary</h2>

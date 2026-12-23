@@ -75,7 +75,7 @@ function Order() {
       const res = await api.get('/api/order/userorders');
       const data = res.data.orders || res.data || [];
       setOrders(Array.isArray(data) ? data : []);
-    } catch (_err) {
+    } catch {
       // Fallback to old endpoint shape
       try {
         const res = await api.post('/api/order/userorder', {});

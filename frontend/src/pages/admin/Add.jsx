@@ -1,19 +1,15 @@
-import { useState, useContext, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import AdminLayout from '../../components/admin/AdminLayout';
-import { authDataContext } from '../../context/AuthContext';
-import { userDataContext } from '../../context/UserContext';
+import {readEditor} from "../../services/storefront";
 import toast from 'react-hot-toast';
 import { motion } from 'framer-motion';
 import { LuCloudUpload, LuX, LuPlus } from 'react-icons/lu';
 import adminApi from '../../services/admin/adminApi';
 
 const SIZES = ['Free size', 'XS', 'S', 'M', 'L', 'XL', 'XXL'];
-const CATEGORIES = ['Men', 'Women', 'Kids'];
-const SUBCATEGORIES = ['Sarees','Lehengas','Sherwanis','Kurtas','Kurta sets','Jackets','Chaniya choli','Dupattas','Anarkalis','Topwear', 'Bottomwear', 'Winterwear'];
-
 const INITIAL_STATE = {
-  name: '', description: '', category: 'Men',
-  stock:0,color:'',care:'',fabric:'',occasion:'',subCategory: 'Kurtas', price: '', bestseller: false,
+  name: '', description: '', category: '',
+  stock:0,color:'',care:'',fabric:'',occasion:'',subCategory: '', price: '', bestseller: false,
 };
 
 function ImageSlot({ index, image, onSet, onClear }) {
@@ -54,9 +50,9 @@ function ImageSlot({ index, image, onSet, onClear }) {
 }
 
 function Add() {
-  const { user } = useContext(userDataContext);
-  const { serverurl } = useContext(authDataContext);
-  const [images, setImages] = useState([null, null, null, null]);
+ const [options,load]=useState([])
+ useEffect(()=>{readEditor().then(result=>load(result.options)).catch(()=>toast.error("Catalogue suggestions unavailable"))},[])
+ const [images, setImages] = useState([null, null, null, null]);
   const [form, setForm] = useState(INITIAL_STATE);
   const [sizes, setSizes] = useState([]);
   const [submitting, setSubmitting] = useState(false);
@@ -71,6 +67,7 @@ function Add() {
 
   const validate = () => {
     if (!form.name.trim()) return 'Product name is required';
+    if (!form.category.trim() || !form.subCategory.trim()) return 'Choose a category and style';
     if (!form.description.trim()) return 'Description is required';
     if (!form.price || Number(form.price) <= 0) return 'Valid price is required';
     if (sizes.length === 0) return 'Select at least one size';
@@ -167,25 +164,11 @@ function Add() {
         <div className="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5 sm:p-6 shadow-lg shadow-black/20 grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label className="text-sm font-semibold text-slate-200 block mb-2">Category *</label>
-            <select
-              name="category"
-              value={form.category}
-              onChange={handleChange}
-              className="w-full bg-slate-800/80 border border-slate-700/80 text-white rounded-xl px-3 py-3 text-sm focus:outline-none focus:border-blue-500 cursor-pointer"
-            >
-              {CATEGORIES.map(c => <option key={c} value={c} className="bg-slate-900 text-slate-100 py-1">{c}</option>)}
-            </select>
+<input name="category" list="categoryList" required value={form.category} onChange={handleChange} className="w-full bg-slate-800 rounded-xl p-3" /><datalist id="categoryList">{[...new Set(options.map(o=>o.category))].map(v=><option key={v} value={v}/>)}</datalist>
           </div>
           <div>
             <label className="text-sm font-semibold text-slate-200 block mb-2">Sub-Category *</label>
-            <select
-              name="subCategory"
-              value={form.subCategory}
-              onChange={handleChange}
-              className="w-full bg-slate-800/80 border border-slate-700/80 text-white rounded-xl px-3 py-3 text-sm focus:outline-none focus:border-blue-500 cursor-pointer"
-            >
-              {SUBCATEGORIES.map(s => <option key={s} value={s} className="bg-slate-900 text-slate-100 py-1">{s}</option>)}
-            </select>
+<input name="subCategory" list="subCategoryList" required value={form.subCategory} onChange={handleChange} className="w-full bg-slate-800 rounded-xl p-3" /><datalist id="subCategoryList">{[...new Set(options.map(o=>o.subCategory))].map(v=><option key={v} value={v}/>)}</datalist>
           </div>
           <div>
             <label className="text-sm font-semibold text-slate-200 block mb-2">Price (₹) *</label>
