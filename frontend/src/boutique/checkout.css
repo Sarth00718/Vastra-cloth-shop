@@ -1224,6 +1224,227 @@
   border-radius: 999px;
 }
 
+.cancelledQtyTag {
+  color: #9b1c31;
+  font-weight: 600;
+}
+
+.cancelHistoryBox {
+  margin-top: 14px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: #fff8f8;
+  border: 1px solid #f0cfd4;
+}
+.cancelHistoryBox h5 {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #9b1c31;
+  margin: 0 0 10px;
+}
+.cancelHistoryRow {
+  padding-top: 10px;
+  margin-top: 10px;
+  border-top: 1px solid #f3dfe2;
+  font-size: 12px;
+  color: #463732;
+}
+.cancelHistoryRow:first-of-type {
+  padding-top: 0;
+  margin-top: 0;
+  border-top: none;
+}
+.cancelHistoryRow > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.cancelHistoryRow > div span {
+  color: #796860;
+}
+.cancelHistoryRow p {
+  margin: 2px 0;
+}
+.refundLine span {
+  text-transform: capitalize;
+  font-weight: 700;
+  color: #1e6239;
+}
+
+.partialCancelList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+.partialCancelRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+.partialCancelRow strong {
+  display: block;
+  font-size: 13px;
+  color: #1c1111;
+}
+.partialCancelRow span {
+  font-size: 11px;
+  color: #77665e;
+}
+
+.cancelReasonWrap {
+  margin-bottom: 12px;
+}
+.cancelReasonWrap label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: #463732;
+  margin-bottom: 8px;
+}
+.cancelReasonChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cancelReasonChips button {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: white;
+  font-size: 11px;
+  font-weight: 600;
+  color: #554640;
+  cursor: pointer;
+}
+.cancelReasonChips button.active {
+  background: var(--wine);
+  border-color: var(--wine);
+  color: white;
+}
+.refundPreview {
+  margin: 12px 0 0 !important;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f8eed9;
+  color: #6b4914 !important;
+  font-size: 12px !important;
+  font-weight: 600;
+}
+
+.refundHistoryBox {
+  margin-top: 14px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--paper);
+  border: 1px solid #e3d3b8;
+}
+.refundHistoryBox h5 {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--wine);
+  margin: 0 0 12px;
+}
+.refundCardRow {
+  padding-top: 12px;
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: #463732;
+}
+.refundCardRow:first-of-type {
+  padding-top: 0;
+  margin-top: 0;
+  border-top: none;
+}
+.refundCardTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.refundCardTop strong {
+  display: block;
+  font-size: 13px;
+  color: #1c1111;
+}
+.refundCardTop span {
+  font-size: 11px;
+  color: #77665e;
+  text-transform: capitalize;
+}
+.refundTx code {
+  background: white;
+  border: 1px solid var(--line);
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 11px;
+}
+.refundErr {
+  color: #9b1c31;
+}
+.refundTimeline {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin-top: 12px;
+}
+.refundStep {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.refundStepDot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: white;
+  border: 2px solid #d5c7b5;
+  z-index: 1;
+}
+.refundStep.done .refundStepDot {
+  background: #1e6239;
+  border-color: #1e6239;
+}
+.refundStep.active .refundStepDot {
+  background: var(--gold);
+  border-color: var(--gold);
+}
+.refundStep.failed .refundStepDot {
+  background: #9b1c31;
+  border-color: #9b1c31;
+}
+.refundStepLine {
+  position: absolute;
+  top: 5px;
+  left: 14px;
+  right: -4px;
+  height: 2px;
+  background: #e4d9c9;
+}
+.refundStepLine.filled {
+  background: #1e6239;
+}
+.refundStepLabel {
+  font-size: 11px;
+  font-weight: 600;
+  color: #6b5850;
+}
+
 /* ─── PRIVACY POLICY PAGE ──────────────────────────────────────────────────── */
 .privacyPage {
   padding-bottom: 72px;

@@ -21,8 +21,11 @@ export const orderService = {
     const res = await api.post("/api/order/verifyrazorpay", response);
     return res.data;
   },
-  cancelOrder: async (orderId, reason) => {
-    const res = await api.post(`/api/order/${orderId}/cancel`, { reason });
+  cancelOrder: async (orderId, reason, items) => {
+    const res = await api.post(`/api/order/${orderId}/cancel`, {
+      reason,
+      ...(items && items.length ? { items } : {}),
+    });
     return res.data;
   },
   returnOrder: async (orderId, reason) => {

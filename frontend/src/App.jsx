@@ -34,6 +34,7 @@ const AdminHome = lazy(() => import("./pages/admin/Home"));
 const AdminAdd = lazy(() => import("./pages/admin/Add"));
 const AdminLists = lazy(() => import("./pages/admin/Lists"));
 const AdminOrders = lazy(() => import("./pages/admin/Orders"));
+const AdminRefunds = lazy(() => import("./pages/admin/Refunds"));
 
 // ─── PROTECTED ROUTE ─────────────────────────────────────────────────────────
 function ProtectedRoute({ children }) {
@@ -206,6 +207,14 @@ function App() {
               element={
                 <AdminProtectedRoute>
                   <AdminOrders />
+                </AdminProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/refunds"
+              element={
+                <AdminProtectedRoute>
+                  <AdminRefunds />
                 </AdminProtectedRoute>
               }
             />

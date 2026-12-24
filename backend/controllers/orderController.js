@@ -15,6 +15,15 @@ const razorpayInstance = new Razorpay({
 });
 
 import { quote } from "../utils/quote.js";
+import {
+  CANCELLABLE_STATUSES,
+  computeCancellationPlan,
+} from "../utils/cancellation.js";
+import {
+  computeRefundableBalance,
+  computeAggregateRefundState,
+  validateRefundAmount,
+} from "../utils/refund.js";
 async function verifiedOrder(lines) {
   if (
     !lines.every(
@@ -69,6 +78,7 @@ export const placeOrder = asyncHandler(async (req, res) => {
           userId,
           paymentMethod: "COD",
           payment: false,
+          stockDeducted: true,
           date: Date.now(),
         },
       ],
@@ -104,6 +114,7 @@ export const placeOrderRazor = asyncHandler(async (req, res) => {
     userId,
     paymentMethod: "Razorpay",
     payment: false,
+    stockDeducted: false,
     date: Date.now(),
   });
 
@@ -162,6 +173,44 @@ export const verifyRazorpay = asyncHandler(async (req, res) => {
   return sendSuccess(res, { status }, "Payment verified successfully");
 });
 
+async function initiateRazorpayRefund(paymentId, amountRupees, notes = {}) {
+  const paise = Math.round(Number(amountRupees) * 100);
+  if (!paymentId || paise <= 0) return { status: "none" };
+  try {
+    const refund = await razorpayInstance.payments.refund(paymentId, {
+      amount: paise,
+      speed: "normal",
+      notes,
+    });
+    const isProcessed = refund?.status === "processed";
+    return {
+      status: isProcessed ? "processed" : "pending",
+      refundId: refund?.id,
+      processedAt: isProcessed ? Date.now() : undefined,
+    };
+  } catch (err) {
+    return {
+      status: "failed",
+      error:
+        err?.error?.description || err?.message || "Refund initiation failed",
+    };
+  }
+}
+
+async function syncRefundAggregates(orderId) {
+  const order = await Order.findById(orderId).lean();
+  if (!order) return null;
+  const { refundedAmount, refundStatus } = computeAggregateRefundState(
+    order,
+    order.refunds || [],
+  );
+  const nextFields = { refundedAmount, refundStatus };
+  if (order.status === "Return Approved" && refundStatus === "processed") {
+    nextFields.status = "Returned";
+  }
+  return Order.findByIdAndUpdate(orderId, { $set: nextFields }, { new: true });
+}
+
 async function finalizePayment(order, payment) {
   if (
     !payment.id ||
@@ -171,11 +220,63 @@ async function finalizePayment(order, payment) {
     Number(payment.amount) !== Math.round(order.amount * 100)
   )
     return null;
+
+  // Handle delayed payment confirmation on an already-cancelled order:
+  // record payment without deducting stock, then initiate automatic refund.
+  if (order.status === "Cancelled") {
+    const now = Date.now();
+    const refundEntry = {
+      source: "cancellation",
+      method: "Razorpay",
+      type: "full",
+      amount: order.amount,
+      status: "pending",
+      reason: "Delayed payment after order cancellation",
+      initiatedBy: "system",
+      initiatedAt: now,
+    };
+    const marked = await Order.findOneAndUpdate(
+      { _id: order._id, payment: false, status: "Cancelled" },
+      {
+        $set: {
+          payment: true,
+          paymentId: payment.id,
+          stockDeducted: false,
+          refundStatus: "pending",
+        },
+        $push: { refunds: refundEntry },
+      },
+      { new: true },
+    );
+    if (marked) {
+      const savedEntry = marked.refunds[marked.refunds.length - 1];
+      const refund = await initiateRazorpayRefund(payment.id, order.amount, {
+        orderId: String(order._id),
+        reason: "Delayed payment after order cancellation",
+      });
+      await Order.updateOne(
+        { _id: order._id, "refunds._id": savedEntry._id },
+        {
+          $set: {
+            "refunds.$.status": refund.status,
+            ...(refund.refundId ? { "refunds.$.refundId": refund.refundId } : {}),
+            ...(refund.processedAt
+              ? { "refunds.$.processedAt": refund.processedAt }
+              : {}),
+            ...(refund.error ? { "refunds.$.failureReason": refund.error } : {}),
+          },
+        },
+      );
+      await syncRefundAggregates(order._id);
+    }
+    return "Cancelled";
+  }
+
   try {
     await Order.db.transaction(async (session) => {
       const result = await Order.updateOne(
-        { _id: order._id, payment: false },
-        { $set: { payment: true, paymentId: payment.id } },
+        { _id: order._id, payment: false, status: { $ne: "Cancelled" } },
+        { $set: { payment: true, paymentId: payment.id, stockDeducted: true } },
         { session },
       );
       if (result.modifiedCount) {
@@ -203,7 +304,12 @@ async function finalizePayment(order, payment) {
     await Order.updateOne(
       { _id: order._id, payment: false },
       {
-        $set: { payment: true, paymentId: payment.id, status: "Stock review" },
+        $set: {
+          payment: true,
+          paymentId: payment.id,
+          stockDeducted: false,
+          status: "Stock review",
+        },
       },
     );
     return "Stock review";
@@ -227,16 +333,74 @@ export const paymentWebhook = asyncHandler(async (req, res) => {
   if (!crypto.timingSafeEqual(expected, Buffer.from(signature, "hex")))
     return sendError(res, "Invalid webhook", 400);
   const event = JSON.parse(req.body.toString());
-  if (event.event !== "payment.captured") return res.sendStatus(204);
-  const payment = event.payload?.payment?.entity;
-  if (!payment?.order_id) return sendError(res, "Missing order", 400);
-  const order = await Order.findOne({
-    gatewayOrder: payment.order_id,
-    paymentMethod: "Razorpay",
-  });
-  if (!order) return sendError(res, "Order not yet linked", 409);
-  if (!(await finalizePayment(order, payment)))
-    return sendError(res, "Payment mismatch", 400);
+
+  if (event.event === "payment.captured") {
+    const payment = event.payload?.payment?.entity;
+    if (!payment?.order_id) return sendError(res, "Missing order", 400);
+    const order = await Order.findOne({
+      gatewayOrder: payment.order_id,
+      paymentMethod: "Razorpay",
+    });
+    if (!order) return sendError(res, "Order not yet linked", 409);
+    if (!(await finalizePayment(order, payment)))
+      return sendError(res, "Payment mismatch", 400);
+    return res.sendStatus(204);
+  }
+
+  if (
+    ["refund.created", "refund.processed", "refund.failed"].includes(
+      event.event,
+    )
+  ) {
+    const rfnd = event.payload?.refund?.entity;
+    if (!rfnd?.id) return sendError(res, "Missing refund", 400);
+
+    const order = await Order.findOne({
+      $or: [{ "refunds.refundId": rfnd.id }, { paymentId: rfnd.payment_id }],
+    });
+    if (!order) return res.sendStatus(204);
+
+    const target =
+      order.refunds.find((r) => r.refundId === rfnd.id) ||
+      order.refunds.find((r) => r.status === "pending" && !r.refundId);
+
+    if (target) {
+      const nextStatus =
+        event.event === "refund.processed"
+          ? "processed"
+          : event.event === "refund.failed"
+            ? "failed"
+            : target.status === "processed"
+              ? "processed"
+              : "pending";
+
+      await Order.updateOne(
+        { _id: order._id, "refunds._id": target._id },
+        {
+          $set: {
+            "refunds.$.refundId": rfnd.id,
+            "refunds.$.status": nextStatus,
+            ...(nextStatus === "processed"
+              ? { "refunds.$.processedAt": Date.now() }
+              : {}),
+            ...(nextStatus === "failed"
+              ? {
+                  "refunds.$.failureReason":
+                    rfnd.error_description || "Razorpay refund failed",
+                }
+              : {}),
+          },
+        },
+      );
+      await Order.updateOne(
+        { _id: order._id, "cancellations.refundId": rfnd.id },
+        { $set: { "cancellations.$.refundStatus": nextStatus } },
+      );
+      await syncRefundAggregates(order._id);
+    }
+    return res.sendStatus(204);
+  }
+
   return res.sendStatus(204);
 });
 
@@ -259,56 +423,202 @@ export const getOrderById = asyncHandler(async (req, res) => {
   return sendSuccess(res, { order });
 });
 
-// ─── USER: CANCEL ORDER ───────────────────────────────────────────────────────
+// ─── USER: CANCEL ORDER (FULL OR PARTIAL) ─────────────────────────────────────
 export const cancelOrder = asyncHandler(async (req, res) => {
   const { orderId } = req.params;
   if (!/^[a-f0-9]{24}$/i.test(orderId)) {
     return sendError(res, "Invalid order ID", 400);
   }
-  const reason = String(req.body?.reason || "Cancelled by customer").trim().slice(0, 240);
+  const reason = String(req.body?.reason || "Cancelled by customer")
+    .trim()
+    .slice(0, 240);
+  const requestedItems = req.body?.items;
 
-  const updated = await Order.db.transaction(async (session) => {
-    const order = await Order.findOneAndUpdate(
-      {
-        _id: orderId,
-        userId: req.userId,
-        status: { $in: ["Order Placed", "Packing"] },
-      },
-      {
-        $set: {
-          status: "Cancelled",
-          cancelReason: reason,
-          cancelledAt: Date.now(),
-        },
-      },
-      { new: true, session },
-    );
+  let order = await Order.findOne({ _id: orderId, userId: req.userId }).lean();
+  if (!order) return sendError(res, "Order not found", 404);
 
-    if (!order) return null;
-
-    for (const line of order.items || []) {
-      if (!line?._id || !Number.isInteger(line.quantity) || line.quantity < 1) continue;
-      await Product.updateOne(
-        { _id: line._id },
-        { $inc: { stock: line.quantity } },
-        { session },
+  // Verify live Razorpay payment state for unpaid Razorpay orders in case capture
+  // occurred before the webhook arrived.
+  if (
+    order.paymentMethod === "Razorpay" &&
+    !order.payment &&
+    order.gatewayOrder &&
+    process.env.RAZORPAY_KEY_ID &&
+    process.env.RAZORPAY_KEY_SECRET
+  ) {
+    try {
+      const paymentsResp = await razorpayInstance.orders.fetchPayments(
+        order.gatewayOrder,
       );
+      const captured = (paymentsResp?.items || []).find(
+        (p) =>
+          p.status === "captured" &&
+          p.currency === "INR" &&
+          Number(p.amount) === Math.round(order.amount * 100),
+      );
+      if (captured) {
+        await Order.updateOne(
+          { _id: order._id, payment: false },
+          { $set: { payment: true, paymentId: captured.id } },
+        );
+        order = await Order.findById(order._id).lean();
+      }
+    } catch {
+      // Gateway unreachable: proceed based on recorded order payment state
     }
+  }
 
-    return order;
-  });
+  let plan;
+  try {
+    plan = computeCancellationPlan(order, requestedItems);
+  } catch (err) {
+    return sendError(res, err.message, err.statusCode || 400);
+  }
 
-  if (!updated) {
-    const exists = await Order.findOne({ _id: orderId, userId: req.userId }).lean();
-    if (!exists) return sendError(res, "Order not found", 404);
+  const maxRefundable = computeRefundableBalance(order);
+  const refundAmount = Math.min(plan.refundAmount, maxRefundable);
+
+  const now = Date.now();
+  const entry = {
+    type: plan.isFull ? "full" : "partial",
+    reason,
+    items: plan.cancelledLines,
+    refundAmount,
+    refundStatus: refundAmount > 0 ? "pending" : "none",
+    cancelledAt: now,
+    cancelledBy: "customer",
+  };
+
+  const refundEntry =
+    refundAmount > 0
+      ? {
+          source: "cancellation",
+          method: order.paymentMethod === "COD" ? "COD" : "Razorpay",
+          type: plan.isFull ? "full" : "partial",
+          amount: refundAmount,
+          status: "pending",
+          reason,
+          items: plan.cancelledLines,
+          initiatedBy: "customer",
+          initiatedAt: now,
+        }
+      : null;
+
+  let updatedOrder;
+  try {
+    updatedOrder = await Order.db.transaction(async (session) => {
+      const pushOps = { cancellations: entry };
+      if (refundEntry) pushOps.refunds = refundEntry;
+
+      const locked = await Order.findOneAndUpdate(
+        {
+          _id: orderId,
+          userId: req.userId,
+          status: { $in: CANCELLABLE_STATUSES },
+          __v: order.__v,
+        },
+        {
+          $set: {
+            status: plan.nextStatus,
+            items: plan.nextItems,
+            cancelReason: reason,
+            cancelledAt: now,
+            ...(refundAmount > 0 ? { refundStatus: "pending" } : {}),
+          },
+          $push: pushOps,
+          $inc: { __v: 1 },
+        },
+        { new: true, session },
+      );
+
+      if (!locked) return null;
+
+      if (plan.shouldRestoreStock) {
+        for (const line of plan.cancelledLines) {
+          await Product.updateOne(
+            { _id: line._id },
+            { $inc: { stock: line.quantity } },
+            { session },
+          );
+        }
+      }
+
+      return locked;
+    });
+  } catch (err) {
+    return sendError(res, err.message || "Cancellation failed", 500);
+  }
+
+  if (!updatedOrder) {
     return sendError(
       res,
-      `Order cannot be cancelled once it is ${exists.status}`,
-      400,
+      "Order state changed while cancelling. Please refresh and try again.",
+      409,
     );
   }
 
-  return sendSuccess(res, { order: updated }, "Order cancelled successfully");
+  if (refundAmount > 0 && updatedOrder.paymentId) {
+    const refund = await initiateRazorpayRefund(
+      updatedOrder.paymentId,
+      refundAmount,
+      {
+        orderId: String(updatedOrder._id),
+        type: entry.type,
+        reason,
+      },
+    );
+
+    const lastCancel =
+      updatedOrder.cancellations[updatedOrder.cancellations.length - 1];
+    const lastRefund = updatedOrder.refunds[updatedOrder.refunds.length - 1];
+
+    await Order.updateOne(
+      { _id: updatedOrder._id, "cancellations._id": lastCancel._id },
+      {
+        $set: {
+          "cancellations.$.refundStatus": refund.status,
+          ...(refund.refundId
+            ? { "cancellations.$.refundId": refund.refundId }
+            : {}),
+          ...(refund.error
+            ? { "cancellations.$.refundError": refund.error }
+            : {}),
+        },
+      },
+    );
+    if (lastRefund) {
+      await Order.updateOne(
+        { _id: updatedOrder._id, "refunds._id": lastRefund._id },
+        {
+          $set: {
+            "refunds.$.status": refund.status,
+            ...(refund.refundId
+              ? { "refunds.$.refundId": refund.refundId }
+              : {}),
+            ...(refund.processedAt
+              ? { "refunds.$.processedAt": refund.processedAt }
+              : {}),
+            ...(refund.error
+              ? { "refunds.$.failureReason": refund.error }
+              : {}),
+          },
+        },
+      );
+    }
+    updatedOrder = await syncRefundAggregates(updatedOrder._id);
+  }
+
+  return sendSuccess(
+    res,
+    {
+      order: updatedOrder,
+      refundInitiated: refundAmount > 0,
+      refundAmount,
+    },
+    plan.isFull
+      ? "Order cancelled successfully"
+      : "Selected items cancelled successfully",
+  );
 });
 
 // ─── USER: REQUEST RETURN ─────────────────────────────────────────────────────
@@ -330,6 +640,7 @@ export const returnOrder = asyncHandler(async (req, res) => {
         status: "Return Requested",
         returnReason: reason,
         returnRequestedAt: Date.now(),
+        returnInspectionStatus: "pending",
       },
     },
     { new: true },
@@ -374,15 +685,23 @@ export const updateStatus = asyncHandler(async (req, res) => {
   const validStatuses = [
     "Order Placed",
     "Packing",
+    "Partially Cancelled",
     "Shipped",
     "Out for delivery",
     "Delivered",
     "Cancelled",
     "Return Requested",
+    "Return Approved",
     "Returned",
   ];
   if (!validStatuses.includes(status))
     return sendError(res, "Invalid status", 400);
+
+  const existing = await Order.findById(orderId).lean();
+  if (!existing) return sendError(res, "Order not found", 404);
+  if (existing.status === "Cancelled" && status !== "Cancelled") {
+    return sendError(res, "Cancelled orders cannot be reopened", 400);
+  }
 
   const order = await Order.findOneAndUpdate(
     { _id: orderId, $or: [{ payment: true }, { paymentMethod: "COD" }] },
@@ -396,8 +715,23 @@ export const updateStatus = asyncHandler(async (req, res) => {
 // ─── ADMIN: ANALYTICS OVERVIEW ────────────────────────────────────────────────
 export const getAnalytics = asyncHandler(async (req, res) => {
   const counted = {
-    $or: [{ payment: true }, { paymentMethod: "COD", status: "Delivered" }],
-    status: { $nin: ["Cancelled", "Refunded"] },
+    $or: [
+      { payment: true },
+      {
+        paymentMethod: "COD",
+        status: {
+          $in: [
+            "Delivered",
+            "Return Requested",
+            "Return Approved",
+            "Returned",
+          ],
+        },
+      },
+    ],
+  };
+  const netRevenueExpr = {
+    $max: [0, { $subtract: ["$amount", { $ifNull: ["$refundedAmount", 0] }] }],
   };
   const now = new Date();
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -421,12 +755,12 @@ export const getAnalytics = asyncHandler(async (req, res) => {
     User.countDocuments(),
     Order.aggregate([
       { $match: counted },
-      { $group: { _id: null, total: { $sum: "$amount" } } },
+      { $group: { _id: null, total: { $sum: netRevenueExpr } } },
     ]),
     Order.countDocuments({ date: { $gte: startOfMonth.getTime() } }),
     Order.aggregate([
       { $match: { ...counted, date: { $gte: startOfMonth.getTime() } } },
-      { $group: { _id: null, total: { $sum: "$amount" } } },
+      { $group: { _id: null, total: { $sum: netRevenueExpr } } },
     ]),
     Order.aggregate([
       {
@@ -438,7 +772,7 @@ export const getAnalytics = asyncHandler(async (req, res) => {
           },
         },
       },
-      { $group: { _id: null, total: { $sum: "$amount" } } },
+      { $group: { _id: null, total: { $sum: netRevenueExpr } } },
     ]),
     Order.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
     // Monthly series for last 6 months
@@ -456,7 +790,7 @@ export const getAnalytics = asyncHandler(async (req, res) => {
       {
         $group: {
           _id: { year: { $year: "$dateObj" }, month: { $month: "$dateObj" } },
-          total: { $sum: "$amount" },
+          total: { $sum: netRevenueExpr },
           count: { $sum: 1 },
         },
       },
@@ -511,4 +845,365 @@ export const getAnalytics = asyncHandler(async (req, res) => {
       recentOrders,
     },
   });
+});
+
+// ─── ADMIN: LIST REFUND & RETURN ORDERS ───────────────────────────────────────
+export const listRefunds = asyncHandler(async (req, res) => {
+  const { status, search } = req.query;
+  const query = {
+    $or: [
+      { "refunds.0": { $exists: true } },
+      { refundStatus: { $ne: "none" } },
+      { returnInspectionStatus: "pending" },
+      { status: { $in: ["Return Requested", "Return Approved", "Returned"] } },
+    ],
+  };
+
+  if (status && status !== "All") {
+    if (status === "return_pending") {
+      query.returnInspectionStatus = "pending";
+    } else {
+      query.refundStatus = status;
+    }
+  }
+
+  let orders = await Order.find(query).sort({ updatedAt: -1 }).limit(300).lean();
+
+  if (search && String(search).trim()) {
+    const q = String(search).trim().toLowerCase();
+    orders = orders.filter(
+      (o) =>
+        String(o._id).toLowerCase().includes(q) ||
+        `${o.address?.firstName || ""} ${o.address?.lastName || ""}`
+          .toLowerCase()
+          .includes(q) ||
+        (o.refunds || []).some((r) =>
+          String(r.refundId || "")
+            .toLowerCase()
+            .includes(q),
+        ),
+    );
+  }
+
+  return sendSuccess(res, { orders });
+});
+
+// ─── ADMIN: INSPECT RETURN & AUTO-INITIATE REFUND ─────────────────────────────
+export const inspectReturn = asyncHandler(async (req, res) => {
+  const { orderId } = req.params;
+  if (!/^[a-f0-9]{24}$/i.test(orderId)) {
+    return sendError(res, "Invalid order ID", 400);
+  }
+  const { approve, note = "", refundAmount } = req.body || {};
+
+  const order = await Order.findById(orderId).lean();
+  if (!order) return sendError(res, "Order not found", 404);
+  if (order.status !== "Return Requested") {
+    return sendError(res, "Order does not have a pending return request", 400);
+  }
+
+  const now = Date.now();
+  const cleanNote = String(note || "").trim().slice(0, 240);
+
+  if (!approve) {
+    const rejected = await Order.findOneAndUpdate(
+      { _id: orderId, status: "Return Requested", __v: order.__v },
+      {
+        $set: {
+          status: "Delivered",
+          returnInspectionStatus: "rejected",
+          returnInspectedAt: now,
+          returnInspectionNote: cleanNote || "Return inspection rejected",
+        },
+        $inc: { __v: 1 },
+      },
+      { new: true },
+    );
+    if (!rejected) return sendError(res, "Order changed, please retry", 409);
+    return sendSuccess(res, { order: rejected }, "Return request rejected");
+  }
+
+  let validated;
+  try {
+    validated = validateRefundAmount(order, refundAmount);
+  } catch (err) {
+    return sendError(res, err.message, err.statusCode || 400);
+  }
+
+  const refundEntry = {
+    source: "return",
+    method: order.paymentMethod === "COD" ? "COD" : "Razorpay",
+    type: validated.type,
+    amount: validated.amount,
+    status: "pending",
+    reason: cleanNote || order.returnReason || "Approved return",
+    initiatedBy: "admin",
+    initiatedAt: now,
+  };
+
+  let updated = await Order.findOneAndUpdate(
+    { _id: orderId, status: "Return Requested", __v: order.__v },
+    {
+      $set: {
+        status: "Return Approved",
+        returnInspectionStatus: "approved",
+        returnInspectedAt: now,
+        returnInspectionNote: cleanNote || "Return approved after inspection",
+        refundStatus: "pending",
+      },
+      $push: { refunds: refundEntry },
+      $inc: { __v: 1 },
+    },
+    { new: true },
+  );
+  if (!updated) return sendError(res, "Order changed, please retry", 409);
+
+  if (updated.paymentMethod === "Razorpay" && updated.paymentId) {
+    const savedEntry = updated.refunds[updated.refunds.length - 1];
+    const refund = await initiateRazorpayRefund(
+      updated.paymentId,
+      validated.amount,
+      {
+        orderId: String(updated._id),
+        source: "return",
+        type: validated.type,
+      },
+    );
+    await Order.updateOne(
+      { _id: updated._id, "refunds._id": savedEntry._id },
+      {
+        $set: {
+          "refunds.$.status": refund.status,
+          ...(refund.refundId ? { "refunds.$.refundId": refund.refundId } : {}),
+          ...(refund.processedAt
+            ? { "refunds.$.processedAt": refund.processedAt }
+            : {}),
+          ...(refund.error ? { "refunds.$.failureReason": refund.error } : {}),
+        },
+      },
+    );
+    updated = await syncRefundAggregates(updated._id);
+  }
+
+  return sendSuccess(
+    res,
+    { order: updated },
+    updated.paymentMethod === "Razorpay"
+      ? "Return approved and Razorpay refund initiated"
+      : "Return approved · COD refund queued for payout confirmation",
+  );
+});
+
+// ─── ADMIN: INITIATE FULL OR PARTIAL REFUND ───────────────────────────────────
+export const initiateAdminRefund = asyncHandler(async (req, res) => {
+  const { orderId } = req.params;
+  if (!/^[a-f0-9]{24}$/i.test(orderId)) {
+    return sendError(res, "Invalid order ID", 400);
+  }
+  const { amount, reason = "Admin refund", payoutReference } = req.body || {};
+
+  const order = await Order.findById(orderId).lean();
+  if (!order) return sendError(res, "Order not found", 404);
+
+  let validated;
+  try {
+    validated = validateRefundAmount(order, amount);
+  } catch (err) {
+    return sendError(res, err.message, err.statusCode || 400);
+  }
+
+  const now = Date.now();
+  const isCod = order.paymentMethod === "COD";
+  const confirmCodNow = isCod && Boolean(String(payoutReference || "").trim());
+
+  const refundEntry = {
+    source: "admin",
+    method: isCod ? "COD" : "Razorpay",
+    type: validated.type,
+    amount: validated.amount,
+    status: confirmCodNow ? "processed" : "pending",
+    ...(confirmCodNow ? { refundId: String(payoutReference).trim(), processedAt: now } : {}),
+    reason: String(reason || "Admin refund").trim().slice(0, 240),
+    initiatedBy: "admin",
+    initiatedAt: now,
+  };
+
+  let updated = await Order.findOneAndUpdate(
+    { _id: orderId, __v: order.__v },
+    {
+      $push: { refunds: refundEntry },
+      $inc: { __v: 1 },
+    },
+    { new: true },
+  );
+  if (!updated) return sendError(res, "Order changed, please retry", 409);
+
+  const savedEntry = updated.refunds[updated.refunds.length - 1];
+
+  if (!isCod && updated.paymentId) {
+    const refund = await initiateRazorpayRefund(
+      updated.paymentId,
+      validated.amount,
+      {
+        orderId: String(updated._id),
+        source: "admin",
+        type: validated.type,
+      },
+    );
+    await Order.updateOne(
+      { _id: updated._id, "refunds._id": savedEntry._id },
+      {
+        $set: {
+          "refunds.$.status": refund.status,
+          ...(refund.refundId ? { "refunds.$.refundId": refund.refundId } : {}),
+          ...(refund.processedAt
+            ? { "refunds.$.processedAt": refund.processedAt }
+            : {}),
+          ...(refund.error ? { "refunds.$.failureReason": refund.error } : {}),
+        },
+      },
+    );
+  }
+
+  updated = await syncRefundAggregates(updated._id);
+  return sendSuccess(res, { order: updated }, "Refund recorded");
+});
+
+// ─── ADMIN: CONFIRM COLLECTED COD REFUND PAYOUT ───────────────────────────────
+export const confirmCodRefund = asyncHandler(async (req, res) => {
+  const { orderId, refundId } = req.params;
+  if (!/^[a-f0-9]{24}$/i.test(orderId) || !/^[a-f0-9]{24}$/i.test(refundId)) {
+    return sendError(res, "Invalid ID", 400);
+  }
+  const payoutRef = String(req.body?.payoutReference || "").trim().slice(0, 80);
+  if (!payoutRef) {
+    return sendError(res, "Payout reference ID is required to confirm COD refund", 400);
+  }
+
+  const locked = await Order.findOneAndUpdate(
+    {
+      _id: orderId,
+      refunds: {
+        $elemMatch: { _id: refundId, method: "COD", status: "pending" },
+      },
+    },
+    {
+      $set: {
+        "refunds.$.status": "processed",
+        "refunds.$.refundId": payoutRef,
+        "refunds.$.processedAt": Date.now(),
+      },
+    },
+    { new: true },
+  );
+  if (!locked) {
+    return sendError(res, "Pending COD refund entry not found", 404);
+  }
+
+  const updated = await syncRefundAggregates(orderId);
+  return sendSuccess(res, { order: updated }, "COD refund confirmed");
+});
+
+// ─── ADMIN: RETRY FAILED RAZORPAY REFUND ──────────────────────────────────────
+export const retryRefund = asyncHandler(async (req, res) => {
+  const { orderId, refundId } = req.params;
+  if (!/^[a-f0-9]{24}$/i.test(orderId) || !/^[a-f0-9]{24}$/i.test(refundId)) {
+    return sendError(res, "Invalid ID", 400);
+  }
+
+  const order = await Order.findById(orderId).lean();
+  if (!order) return sendError(res, "Order not found", 404);
+
+  const entry = (order.refunds || []).find((r) => String(r._id) === refundId);
+  if (!entry || entry.method !== "Razorpay" || entry.status !== "failed") {
+    return sendError(res, "Only failed Razorpay refunds can be retried", 400);
+  }
+
+  const available = computeRefundableBalance(order);
+  if (entry.amount > available) {
+    return sendError(res, "Refund exceeds remaining refundable balance", 400);
+  }
+
+  const locked = await Order.findOneAndUpdate(
+    {
+      _id: orderId,
+      refunds: { $elemMatch: { _id: refundId, status: "failed" } },
+    },
+    {
+      $set: {
+        "refunds.$.status": "pending",
+        "refunds.$.failureReason": "",
+      },
+    },
+    { new: true },
+  );
+  if (!locked) return sendError(res, "Refund already processing", 409);
+
+  const refund = await initiateRazorpayRefund(order.paymentId, entry.amount, {
+    orderId: String(order._id),
+    retryOf: refundId,
+  });
+
+  await Order.updateOne(
+    { _id: orderId, "refunds._id": refundId },
+    {
+      $set: {
+        "refunds.$.status": refund.status,
+        ...(refund.refundId ? { "refunds.$.refundId": refund.refundId } : {}),
+        ...(refund.processedAt
+          ? { "refunds.$.processedAt": refund.processedAt }
+          : {}),
+        ...(refund.error ? { "refunds.$.failureReason": refund.error } : {}),
+      },
+    },
+  );
+
+  const updated = await syncRefundAggregates(orderId);
+  return sendSuccess(res, { order: updated }, "Refund retry processed");
+});
+
+// ─── ADMIN: RECONCILE PENDING RAZORPAY REFUND ─────────────────────────────────
+export const reconcileRefund = asyncHandler(async (req, res) => {
+  const { orderId, refundId } = req.params;
+  if (!/^[a-f0-9]{24}$/i.test(orderId) || !/^[a-f0-9]{24}$/i.test(refundId)) {
+    return sendError(res, "Invalid ID", 400);
+  }
+
+  const order = await Order.findById(orderId).lean();
+  if (!order) return sendError(res, "Order not found", 404);
+
+  const entry = (order.refunds || []).find((r) => String(r._id) === refundId);
+  if (!entry || entry.method !== "Razorpay" || !entry.refundId) {
+    return sendError(res, "Razorpay refund ID missing for reconciliation", 400);
+  }
+
+  const remote = await razorpayInstance.refunds.fetch(entry.refundId);
+  const nextStatus =
+    remote?.status === "processed"
+      ? "processed"
+      : remote?.status === "failed"
+        ? "failed"
+        : "pending";
+
+  await Order.updateOne(
+    { _id: orderId, "refunds._id": refundId },
+    {
+      $set: {
+        "refunds.$.status": nextStatus,
+        ...(nextStatus === "processed"
+          ? { "refunds.$.processedAt": Date.now() }
+          : {}),
+        ...(nextStatus === "failed"
+          ? { "refunds.$.failureReason": "Gateway reported refund failed" }
+          : {}),
+      },
+    },
+  );
+
+  const updated = await syncRefundAggregates(orderId);
+  return sendSuccess(
+    res,
+    { order: updated, gatewayStatus: remote?.status },
+    `Reconciled: ${nextStatus}`,
+  );
 });

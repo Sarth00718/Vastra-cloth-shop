@@ -44,6 +44,7 @@ const FILTER_OPTIONS = [
   "All",
   "Order Placed",
   "Packing",
+  "Partially Cancelled",
   "Shipped",
   "Out for delivery",
   "Delivered",
@@ -51,9 +52,76 @@ const FILTER_OPTIONS = [
   "Return Requested",
 ];
 
+const CANCEL_REASONS = [
+  "Ordered by mistake",
+  "Found a better price",
+  "Need to change delivery address",
+  "Size or style change",
+  "Delivery taking too long",
+  "Other",
+];
+
+function getRefundBadge(status) {
+  switch (status) {
+    case "processed":
+      return { label: "Refunded", tone: "delivered" };
+    case "partial":
+      return { label: "Partially Refunded", tone: "packing" };
+    case "pending":
+      return { label: "Refund Pending", tone: "placed" };
+    case "failed":
+      return { label: "Refund Failed", tone: "cancelled" };
+    default:
+      return null;
+  }
+}
+
+function RefundTimeline({ refund }) {
+  const stepIndex =
+    refund.status === "processed" ? 2 : refund.status === "failed" ? 1 : 1;
+  const steps = [
+    {
+      label: "Initiated",
+      state: "done",
+    },
+    {
+      label: refund.status === "failed" ? "Failed" : "Processing",
+      state:
+        refund.status === "failed"
+          ? "failed"
+          : stepIndex >= 2
+            ? "done"
+            : "active",
+    },
+    {
+      label: "Completed",
+      state: refund.status === "processed" ? "done" : "",
+    },
+  ];
+
+  return (
+    <div className="refundTimeline">
+      {steps.map((s, idx) => (
+        <div key={s.label} className={`refundStep ${s.state}`}>
+          <div className="refundStepDot" />
+          {idx < steps.length - 1 && (
+            <div
+              className={`refundStepLine ${
+                idx < stepIndex && refund.status !== "failed" ? "filled" : ""
+              }`}
+            />
+          )}
+          <span className="refundStepLabel">{s.label}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function getStatusTone(status) {
   switch (status) {
     case "Delivered":
+    case "Returned":
       return "delivered";
     case "Shipped":
     case "Out for delivery":
@@ -62,8 +130,9 @@ function getStatusTone(status) {
       return "packing";
     case "Cancelled":
       return "cancelled";
+    case "Partially Cancelled":
     case "Return Requested":
-    case "Returned":
+    case "Return Approved":
       return "return";
     case "Stock review":
       return "warning";
@@ -255,6 +324,9 @@ export default function Order() {
   const [expandedId, setExpandedId] = useState(null);
   const [trackingId, setTrackingId] = useState(null);
   const [actionModal, setActionModal] = useState(null);
+  const [cancelMode, setCancelMode] = useState("full");
+  const [cancelQtys, setCancelQtys] = useState({});
+  const [selectedReason, setSelectedReason] = useState(CANCEL_REASONS[0]);
   const [actionReason, setActionReason] = useState("");
   const [actionBusy, setActionBusy] = useState(false);
 
@@ -295,26 +367,77 @@ export default function Order() {
     }
   };
 
+  const openCancelModal = (order) => {
+    const initial = {};
+    for (const item of order.items || []) {
+      const rem =
+        Number(item.quantity || 0) - Number(item.cancelledQuantity || 0);
+      if (rem > 0) initial[`${item._id}::${item.size}`] = 0;
+    }
+    setCancelQtys(initial);
+    setCancelMode("full");
+    setSelectedReason(CANCEL_REASONS[0]);
+    setActionReason("");
+    setActionModal({ type: "cancel", order });
+  };
+
   const handleConfirmAction = async () => {
     if (!actionModal) return;
+
+    const finalReason =
+      actionModal.type === "cancel"
+        ? selectedReason === "Other"
+          ? actionReason.trim() || "Cancelled by customer"
+          : actionReason.trim()
+            ? `${selectedReason}: ${actionReason.trim()}`
+            : selectedReason
+        : actionReason.trim() || "Return requested by customer";
+
+    let partialItems = null;
+    if (actionModal.type === "cancel" && cancelMode === "partial") {
+      partialItems = (actionModal.order.items || [])
+        .map((item) => {
+          const qty = Number(cancelQtys[`${item._id}::${item.size}`] || 0);
+          return qty > 0
+            ? { _id: item._id, size: item.size, quantity: qty }
+            : null;
+        })
+        .filter(Boolean);
+
+      if (partialItems.length === 0) {
+        toast.error("Select at least one item quantity to cancel");
+        return;
+      }
+    }
+
     setActionBusy(true);
     try {
       const res =
         actionModal.type === "cancel"
-          ? await orderService.cancelOrder(actionModal.order._id, actionReason)
-          : await orderService.returnOrder(actionModal.order._id, actionReason);
+          ? await orderService.cancelOrder(
+              actionModal.order._id,
+              finalReason,
+              partialItems,
+            )
+          : await orderService.returnOrder(actionModal.order._id, finalReason);
 
       if (res.order) {
         setOrders((prev) =>
           prev.map((o) => (o._id === res.order._id ? res.order : o)),
         );
       }
-      toast.success(
-        res.message ||
-          (actionModal.type === "cancel"
-            ? "Order cancelled"
-            : "Return requested"),
-      );
+      if (actionModal.type === "cancel" && res.refundInitiated) {
+        toast.success(
+          `Cancelled · Refund of ${money(res.refundAmount)} initiated`,
+        );
+      } else {
+        toast.success(
+          res.message ||
+            (actionModal.type === "cancel"
+              ? "Order cancelled"
+              : "Return requested"),
+        );
+      }
       setActionModal(null);
       setActionReason("");
     } catch (error) {
@@ -434,7 +557,11 @@ export default function Order() {
         >
           {filteredOrders.map((order, orderIdx) => {
             const isExpanded = expandedId === order._id;
-            const canCancel = ["Order Placed", "Packing"].includes(order.status);
+            const canCancel = [
+              "Order Placed",
+              "Packing",
+              "Partially Cancelled",
+            ].includes(order.status);
             const canReturn = order.status === "Delivered";
             const itemsSubtotal = (order.items || []).reduce(
               (sum, item) =>
@@ -475,6 +602,14 @@ export default function Order() {
                     <span className={`statusBadge ${getStatusTone(order.status)}`}>
                       {order.status}
                     </span>
+                    {(() => {
+                      const rb = getRefundBadge(order.refundStatus);
+                      return rb ? (
+                        <span className={`statusBadge ${rb.tone}`}>
+                          {rb.label}
+                        </span>
+                      ) : null;
+                    })()}
                     <span className={`payBadge ${order.payment ? "paid" : "pending"}`}>
                       {order.payment ? (
                         <>
@@ -519,6 +654,12 @@ export default function Order() {
                             Size {item.size}
                             {item.color ? ` · ${item.color}` : ""} · Qty{" "}
                             {item.quantity}
+                            {item.cancelledQuantity > 0 && (
+                              <span className="cancelledQtyTag">
+                                {" "}
+                                · {item.cancelledQuantity} cancelled
+                              </span>
+                            )}
                           </p>
                         </div>
                         <span className="orderItemPrice">
@@ -585,6 +726,12 @@ export default function Order() {
                               <span>Shipping</span>
                               <b>{shippingFee ? money(shippingFee) : "Free"}</b>
                             </p>
+                            {order.refundedAmount > 0 && (
+                              <p>
+                                <span>Refunded</span>
+                                <b>{money(order.refundedAmount)}</b>
+                              </p>
+                            )}
                             <p className="breakdownTotal">
                               <span>Total Paid / Due</span>
                               <strong>{money(order.amount)}</strong>
@@ -592,6 +739,107 @@ export default function Order() {
                           </div>
                         </div>
                       </div>
+
+                      {order.refunds?.length > 0 && (
+                        <div className="refundHistoryBox">
+                          <h5>Refunds &amp; Timeline</h5>
+                          {order.refunds.map((rf, rIdx) => (
+                            <div key={rf._id || rIdx} className="refundCardRow">
+                              <div className="refundCardTop">
+                                <div>
+                                  <strong>
+                                    {money(rf.amount)} ·{" "}
+                                    {rf.type === "full" ? "Full" : "Partial"}{" "}
+                                    Refund ({rf.method})
+                                  </strong>
+                                  <span>
+                                    {rf.source} ·{" "}
+                                    {new Date(rf.initiatedAt).toLocaleString(
+                                      "en-IN",
+                                      {
+                                        day: "numeric",
+                                        month: "short",
+                                        year: "numeric",
+                                        hour: "2-digit",
+                                        minute: "2-digit",
+                                      },
+                                    )}
+                                  </span>
+                                </div>
+                                <span
+                                  className={`statusBadge ${
+                                    rf.status === "processed"
+                                      ? "delivered"
+                                      : rf.status === "failed"
+                                        ? "cancelled"
+                                        : "placed"
+                                  }`}
+                                >
+                                  {rf.status}
+                                </span>
+                              </div>
+                              {rf.refundId && (
+                                <p className="refundTx">
+                                  Transaction ID: <code>{rf.refundId}</code>
+                                </p>
+                              )}
+                              {rf.reason && <p>Reason: {rf.reason}</p>}
+                              {rf.failureReason && (
+                                <p className="refundErr">
+                                  Note: {rf.failureReason}
+                                </p>
+                              )}
+                              <RefundTimeline refund={rf} />
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {order.cancellations?.length > 0 && (
+                        <div className="cancelHistoryBox">
+                          <h5>Cancellation History</h5>
+                          {order.cancellations.map((entry, cIdx) => (
+                            <div key={entry._id || cIdx} className="cancelHistoryRow">
+                              <div>
+                                <strong>
+                                  {entry.type === "full"
+                                    ? "Full Cancellation"
+                                    : "Partial Cancellation"}
+                                </strong>
+                                <span>
+                                  {new Date(entry.cancelledAt).toLocaleString(
+                                    "en-IN",
+                                    {
+                                      day: "numeric",
+                                      month: "short",
+                                      year: "numeric",
+                                      hour: "2-digit",
+                                      minute: "2-digit",
+                                    },
+                                  )}
+                                </span>
+                              </div>
+                              <p>Reason: {entry.reason}</p>
+                              <p>
+                                Items:{" "}
+                                {(entry.items || [])
+                                  .map(
+                                    (it) =>
+                                      `${it.name} (${it.size}) ×${it.quantity}`,
+                                  )
+                                  .join(", ")}
+                              </p>
+                              {entry.refundAmount > 0 && (
+                                <p className="refundLine">
+                                  Refund: {money(entry.refundAmount)} ·{" "}
+                                  <span>{entry.refundStatus}</span>
+                                  {entry.refundId ? ` (${entry.refundId})` : ""}
+                                </p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </motion.div>
                   )}
                 </AnimatePresence>
@@ -634,10 +882,7 @@ export default function Order() {
                       <button
                         type="button"
                         className="vDangerBtn sm"
-                        onClick={() => {
-                          setActionReason("");
-                          setActionModal({ type: "cancel", order });
-                        }}
+                        onClick={() => openCancelModal(order)}
                       >
                         <LuX /> Cancel Order
                       </button>
@@ -677,24 +922,160 @@ export default function Order() {
             </p>
             <h3>
               {actionModal.type === "cancel"
-                ? "Cancel this order?"
+                ? "Cancel Order"
                 : "Request a return"}
             </h3>
-            <p>
-              {actionModal.type === "cancel"
-                ? "Your items will be released back to inventory immediately."
-                : "Our concierge team will arrange a pickup for your delivered piece."}
-            </p>
-            <textarea
-              rows={3}
-              value={actionReason}
-              onChange={(e) => setActionReason(e.target.value)}
-              placeholder={
-                actionModal.type === "cancel"
-                  ? "Optional reason for cancellation..."
-                  : "Tell us the reason for return (size fit, damaged, etc.)..."
-              }
-            />
+
+            {actionModal.type === "cancel" ? (
+              <>
+                {(() => {
+                  const activeItems = (actionModal.order.items || []).filter(
+                    (it) =>
+                      Number(it.quantity || 0) -
+                        Number(it.cancelledQuantity || 0) >
+                      0,
+                  );
+                  const totalActiveQty = activeItems.reduce(
+                    (sum, it) =>
+                      sum +
+                      (Number(it.quantity || 0) -
+                        Number(it.cancelledQuantity || 0)),
+                    0,
+                  );
+                  const canPartial = totalActiveQty > 1;
+                  const estPartialRefund = activeItems.reduce((sum, it) => {
+                    const q = Number(cancelQtys[`${it._id}::${it.size}`] || 0);
+                    return sum + q * Number(it.price || 0);
+                  }, 0);
+                  const remainingRefundable = Math.max(
+                    0,
+                    Number(actionModal.order.amount || 0) -
+                      Number(actionModal.order.refundedAmount || 0),
+                  );
+                  const estRefund = actionModal.order.payment
+                    ? cancelMode === "full"
+                      ? remainingRefundable
+                      : Math.min(remainingRefundable, estPartialRefund)
+                    : 0;
+
+                  return (
+                    <>
+                      {canPartial && (
+                        <div className="vLabelChips" style={{ marginBottom: 14 }}>
+                          <button
+                            type="button"
+                            className={cancelMode === "full" ? "active" : ""}
+                            onClick={() => setCancelMode("full")}
+                          >
+                            Cancel Entire Order
+                          </button>
+                          <button
+                            type="button"
+                            className={cancelMode === "partial" ? "active" : ""}
+                            onClick={() => setCancelMode("partial")}
+                          >
+                            Cancel Selected Items
+                          </button>
+                        </div>
+                      )}
+
+                      {cancelMode === "partial" && (
+                        <div className="partialCancelList">
+                          {activeItems.map((it) => {
+                            const k = `${it._id}::${it.size}`;
+                            const maxQ =
+                              Number(it.quantity || 0) -
+                              Number(it.cancelledQuantity || 0);
+                            const currQ = Number(cancelQtys[k] || 0);
+                            return (
+                              <div key={k} className="partialCancelRow">
+                                <div>
+                                  <strong>{it.name}</strong>
+                                  <span>
+                                    Size {it.size} · {money(it.price)} · Max{" "}
+                                    {maxQ}
+                                  </span>
+                                </div>
+                                <div className="qty">
+                                  <button
+                                    type="button"
+                                    disabled={currQ <= 0}
+                                    onClick={() =>
+                                      setCancelQtys((prev) => ({
+                                        ...prev,
+                                        [k]: Math.max(0, currQ - 1),
+                                      }))
+                                    }
+                                  >
+                                    −
+                                  </button>
+                                  <span>{currQ}</span>
+                                  <button
+                                    type="button"
+                                    disabled={currQ >= maxQ}
+                                    onClick={() =>
+                                      setCancelQtys((prev) => ({
+                                        ...prev,
+                                        [k]: Math.min(maxQ, currQ + 1),
+                                      }))
+                                    }
+                                  >
+                                    +
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      <div className="cancelReasonWrap">
+                        <label>Reason for cancellation</label>
+                        <div className="cancelReasonChips">
+                          {CANCEL_REASONS.map((r) => (
+                            <button
+                              key={r}
+                              type="button"
+                              className={selectedReason === r ? "active" : ""}
+                              onClick={() => setSelectedReason(r)}
+                            >
+                              {r}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <textarea
+                        rows={2}
+                        value={actionReason}
+                        onChange={(e) => setActionReason(e.target.value)}
+                        placeholder="Additional details (optional)..."
+                      />
+
+                      <p className="refundPreview">
+                        {actionModal.order.payment
+                          ? `Eligible refund: ${money(estRefund)} will be initiated to your Razorpay payment method.`
+                          : "Unpaid order: no refund is required. Inventory will be restored automatically."}
+                      </p>
+                    </>
+                  );
+                })()}
+              </>
+            ) : (
+              <>
+                <p>
+                  Our concierge team will arrange a pickup for your delivered
+                  piece.
+                </p>
+                <textarea
+                  rows={3}
+                  value={actionReason}
+                  onChange={(e) => setActionReason(e.target.value)}
+                  placeholder="Tell us the reason for return (size fit, damaged, etc.)..."
+                />
+              </>
+            )}
+
             <div className="modalBtns">
               <button
                 type="button"

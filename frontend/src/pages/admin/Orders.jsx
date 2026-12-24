@@ -6,24 +6,43 @@ import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
 import { LuSearch, LuDownload, LuRefreshCw, LuPackage, LuPhone, LuCircleCheck, LuClock, LuPackageSearch, LuChevronLeft, LuChevronRight } from 'react-icons/lu';
 
-const STATUS_OPTIONS = ['All', 'Order Placed', 'Packing', 'Shipped', 'Out for delivery', 'Delivered'];
+const STATUS_OPTIONS = [
+  'All',
+  'Order Placed',
+  'Packing',
+  'Partially Cancelled',
+  'Shipped',
+  'Out for delivery',
+  'Delivered',
+  'Cancelled',
+  'Return Requested',
+  'Return Approved',
+  'Returned',
+];
 
 const STATUS_COLORS = {
   'Order Placed': 'text-blue-400 bg-blue-500/10 border-blue-500/30',
   'Packing': 'text-yellow-400 bg-yellow-500/10 border-yellow-500/30',
+  'Partially Cancelled': 'text-amber-300 bg-amber-500/10 border-amber-500/30',
   'Shipped': 'text-purple-400 bg-purple-500/10 border-purple-500/30',
   'Out for delivery': 'text-cyan-400 bg-cyan-500/10 border-cyan-500/30',
   'Delivered': 'text-green-400 bg-green-500/10 border-green-500/30',
+  'Cancelled': 'text-red-400 bg-red-500/10 border-red-500/30',
+  'Return Requested': 'text-orange-400 bg-orange-500/10 border-orange-500/30',
+  'Return Approved': 'text-amber-300 bg-amber-500/10 border-amber-500/30',
+  'Returned': 'text-slate-300 bg-slate-500/10 border-slate-500/30',
 };
 
 function exportCSV(orders) {
-  const headers = ['Order ID', 'Customer', 'Amount', 'Payment Method', 'Payment Status', 'Status', 'Date'];
+  const headers = ['Order ID', 'Customer', 'Amount', 'Payment Method', 'Payment Status', 'Refunded', 'Refund Status', 'Status', 'Date'];
   const rows = orders.map(o => [
     o._id,
     `${o.address?.firstName || ''} ${o.address?.lastName || ''}`.trim(),
     o.amount,
     o.paymentMethod,
     o.payment ? 'Paid' : 'Pending',
+    o.refundedAmount || 0,
+    o.refundStatus || 'none',
     o.status,
     new Date(o.date).toLocaleDateString(),
   ]);
@@ -193,6 +212,11 @@ function Orders() {
                       <span key={idx} className="text-blue-300 text-sm font-medium">
                         {item.name} ×{item.quantity}
                         <span className="text-slate-400 ml-1">({item.size})</span>
+                        {item.cancelledQuantity > 0 && (
+                          <span className="text-red-400 ml-1 text-xs">
+                            [{item.cancelledQuantity} cancelled]
+                          </span>
+                        )}
                       </span>
                     ))}
                   </div>
@@ -200,6 +224,13 @@ function Orders() {
                     <p className="text-slate-200 font-semibold">{order.address?.firstName} {order.address?.lastName}</p>
                     <p className="text-slate-400 mt-0.5">{order.address?.street}, {order.address?.city}, {order.address?.state} - {order.address?.pinCode}</p>
                     <p className="text-slate-400 mt-1 flex items-center gap-1.5"><LuPhone className="w-3.5 h-3.5 text-slate-500" /> {order.address?.phone}</p>
+                    {(order.cancellations?.length > 0 || order.cancelReason) && (
+                      <p className="text-red-300/90 mt-1.5">
+                        Cancelled: {order.cancelReason || 'By customer'}
+                        {order.cancelledAt && ` · ${new Date(order.cancelledAt).toLocaleDateString()}`}
+                        {order.refundedAmount > 0 && ` · Refunded ₹${order.refundedAmount.toLocaleString('en-IN')} (${order.refundStatus})`}
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -216,8 +247,9 @@ function Orders() {
                 <div className="shrink-0 flex flex-col justify-center gap-2 lg:border-l lg:border-slate-800/80 lg:pl-5">
                   <select
                     value={order.status}
+                    disabled={order.status === 'Cancelled'}
                     onChange={e => statusHandler(order._id, e.target.value)}
-                    className="bg-slate-800/90 text-white text-xs px-3 py-2.5 rounded-xl border border-slate-700 hover:border-slate-600 focus:outline-none focus:border-blue-500 cursor-pointer min-w-[150px] transition-all"
+                    className="bg-slate-800/90 text-white text-xs px-3 py-2.5 rounded-xl border border-slate-700 hover:border-slate-600 focus:outline-none focus:border-blue-500 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed min-w-[150px] transition-all"
                   >
                     {STATUS_OPTIONS.filter(s => s !== 'All').map(s => (
                       <option key={s} value={s} className="bg-slate-900 text-slate-100 py-1">{s}</option>

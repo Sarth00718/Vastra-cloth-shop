@@ -1,6 +1,6 @@
 import { useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { LuLayoutDashboard, LuCirclePlus, LuPackage, LuShoppingBag, LuGlobe } from 'react-icons/lu';
+import { LuLayoutDashboard, LuCirclePlus, LuPackage, LuShoppingBag, LuGlobe, LuRotateCcw } from 'react-icons/lu';
 
 const NAV_ITEMS = [
   { label: 'Dashboard', icon: LuLayoutDashboard, path: '/admin' },
@@ -8,6 +8,7 @@ const NAV_ITEMS = [
   { label: 'Add Product', icon: LuCirclePlus, path: '/admin/add' },
   { label: 'Products', icon: LuPackage, path: '/admin/lists' },
   { label: 'Orders', icon: LuShoppingBag, path: '/admin/orders' },
+  { label: 'Refunds', icon: LuRotateCcw, path: '/admin/refunds' },
 ];
 
 function SidebarContent({ pathname, onNavigate }) {
