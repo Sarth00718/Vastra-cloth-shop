@@ -1,4 +1,5 @@
 export const CANCELLABLE_STATUSES = [
+  "AWAITING_PAYMENT",
   "Order Placed",
   "Packing",
   "Partially Cancelled",
@@ -7,6 +8,7 @@ export const CANCELLABLE_STATUSES = [
 const keyOf = (id, size) => `${String(id)}::${String(size || "")}`;
 
 export function wasStockDeducted(order) {
+  if (typeof order?.stockReserved === "boolean" && order.stockReserved) return true;
   if (typeof order?.stockDeducted === "boolean") return order.stockDeducted;
   if (order?.paymentMethod === "COD") return true;
   return Boolean(order?.payment && order?.status !== "Stock review");

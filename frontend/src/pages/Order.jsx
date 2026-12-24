@@ -83,6 +83,7 @@ const STATUS_ICONS = {
 
 const FILTER_OPTIONS = [
   "All",
+  "AWAITING_PAYMENT",
   "Order Placed",
   "Packing",
   "Partially Cancelled",
@@ -90,6 +91,7 @@ const FILTER_OPTIONS = [
   "Out for delivery",
   "Delivered",
   "Cancelled",
+  "PAYMENT_EXPIRED",
   "Return Requested",
 ];
 
@@ -182,131 +184,6 @@ function getStatusTone(status) {
   }
 }
 
-function escapeHtml(value) {
-  return String(value ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-function downloadInvoice(order) {
-  const items = order.items || [];
-  const itemsSubtotal = items.reduce(
-    (sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 1),
-    0,
-  );
-  const shipping = Math.max(0, Number(order.amount || 0) - itemsSubtotal);
-  const addr = order.address || {};
-  const formattedDate = new Date(order.date).toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-
-  const rows = items
-    .map(
-      (item) => `
-      <tr>
-        <td>${escapeHtml(item.name)}<br><small>Size: ${escapeHtml(item.size)}${item.color ? ` · ${escapeHtml(item.color)}` : ""}</small></td>
-        <td>${Number(item.quantity || 1)}</td>
-        <td>&#8377;${Number(item.price || 0).toLocaleString("en-IN")}</td>
-        <td>&#8377;${(Number(item.price || 0) * Number(item.quantity || 1)).toLocaleString("en-IN")}</td>
-      </tr>`,
-    )
-    .join("");
-
-  const html = `<!doctype html>
-<html>
-<head>
-  <meta charset="utf-8" />
-  <title>VASTRA Invoice #${escapeHtml(order._id?.slice(-8))}</title>
-  <style>
-    body { font-family: Georgia, serif; color: #1f1414; margin: 40px; background: #fcfaf6; }
-    .box { max-width: 760px; margin: auto; background: #fff; border: 1px solid #e4d8c5; padding: 36px; }
-    .head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #7a1025; padding-bottom: 18px; margin-bottom: 24px; }
-    .brand { font-size: 30px; letter-spacing: 5px; color: #7a1025; margin: 0; }
-    .sub { font-family: sans-serif; font-size: 11px; letter-spacing: 2px; color: #8c6a32; text-transform: uppercase; margin-top: 4px; }
-    .meta { text-align: right; font-family: sans-serif; font-size: 12px; line-height: 1.7; }
-    .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; font-family: sans-serif; font-size: 13px; margin-bottom: 26px; }
-    .cols h4 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #7a1025; }
-    table { width: 100%; border-collapse: collapse; font-family: sans-serif; font-size: 13px; }
-    th { text-align: left; padding: 10px 8px; border-bottom: 1px solid #d9cbb6; color: #7a1025; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; }
-    td { padding: 12px 8px; border-bottom: 1px solid #efe7da; vertical-align: top; }
-    td:last-child, th:last-child { text-align: right; }
-    .totals { margin-top: 20px; margin-left: auto; width: 260px; font-family: sans-serif; font-size: 13px; }
-    .totals div { display: flex; justify-content: space-between; padding: 6px 0; }
-    .totals .grand { border-top: 1px solid #7a1025; margin-top: 6px; padding-top: 10px; font-weight: 700; font-size: 15px; color: #7a1025; }
-    .foot { margin-top: 32px; font-family: sans-serif; font-size: 11px; color: #6e5c52; text-align: center; }
-    @media print { body { margin: 0; background: #fff; } .box { border: none; } }
-  </style>
-</head>
-<body>
-  <div class="box">
-    <div class="head">
-      <div>
-        <h1 class="brand">VASTRA</h1>
-        <div class="sub">Tax Invoice &amp; Order Receipt</div>
-      </div>
-      <div class="meta">
-        <div><strong>Order ID:</strong> #${escapeHtml(order._id?.slice(-8))}</div>
-        <div><strong>Date:</strong> ${escapeHtml(formattedDate)}</div>
-        <div><strong>Status:</strong> ${escapeHtml(order.status)}</div>
-      </div>
-    </div>
-    <div class="cols">
-      <div>
-        <h4>Billed &amp; Shipped To</h4>
-        <div><strong>${escapeHtml(addr.firstName)} ${escapeHtml(addr.lastName)}</strong></div>
-        <div>${escapeHtml(addr.street)}</div>
-        <div>${escapeHtml(addr.city)}, ${escapeHtml(addr.state)} - ${escapeHtml(addr.pinCode)}</div>
-        <div>${escapeHtml(addr.country || "India")} · +91 ${escapeHtml(addr.phone)}</div>
-      </div>
-      <div>
-        <h4>Payment Information</h4>
-        <div><strong>Method:</strong> ${escapeHtml(order.paymentMethod)}</div>
-        <div><strong>Payment Status:</strong> ${order.payment ? "Paid" : "Pending"}</div>
-        ${order.paymentId ? `<div><strong>Transaction ID:</strong> ${escapeHtml(order.paymentId)}</div>` : ""}
-      </div>
-    </div>
-    <table>
-      <thead>
-        <tr>
-          <th>Piece</th>
-          <th>Qty</th>
-          <th>Unit Price</th>
-          <th>Total</th>
-        </tr>
-      </thead>
-      <tbody>${rows}</tbody>
-    </table>
-    <div class="totals">
-      <div><span>Subtotal</span><span>&#8377;${itemsSubtotal.toLocaleString("en-IN")}</span></div>
-      <div><span>Shipping</span><span>${shipping === 0 ? "Free" : `&#8377;${shipping.toLocaleString("en-IN")}`}</span></div>
-      <div class="grand"><span>Total</span><span>&#8377;${Number(order.amount || 0).toLocaleString("en-IN")}</span></div>
-    </div>
-    <div class="foot">Thank you for choosing VASTRA. Handcrafted Indian traditional couture.</div>
-  </div>
-  <script>window.print();</script>
-</body>
-</html>`;
-
-  const win = window.open("", "_blank", "noopener,noreferrer");
-  if (win) {
-    win.document.open();
-    win.document.write(html);
-    win.document.close();
-  } else {
-    const blob = new Blob([html], { type: "text/html" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `VASTRA-Invoice-${order._id?.slice(-8) || "order"}.html`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-}
-
 function OrderTimeline({ status, cancelledAt, returnRequestedAt }) {
   if (status === "Cancelled" || status === "Return Requested" || status === "Returned") {
     return (
@@ -364,6 +241,7 @@ export default function Order() {
   const [statusFilter, setStatusFilter] = useState("All");
   const [expandedId, setExpandedId] = useState(null);
   const [trackingId, setTrackingId] = useState(null);
+  const [downloadingId, setDownloadingId] = useState(null);
   const [actionModal, setActionModal] = useState(null);
   const [cancelMode, setCancelMode] = useState("full");
   const [cancelQtys, setCancelQtys] = useState({});
@@ -400,6 +278,21 @@ export default function Order() {
       .catch(() => {});
   }, []);
 
+  const handleDownloadInvoice = async (order) => {
+    if (downloadingId === order._id) return;
+    setDownloadingId(order._id);
+    try {
+      await orderService.downloadInvoicePdf(order);
+      toast.success("Invoice PDF downloaded");
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message || "Could not download invoice PDF",
+      );
+    } finally {
+      setDownloadingId(null);
+    }
+  };
+
   const handleTrackOrder = async (orderId) => {
     setTrackingId(orderId);
     try {
@@ -412,6 +305,70 @@ export default function Order() {
       }
     } catch (error) {
       toast.error(error.response?.data?.message || "Could not refresh order");
+    } finally {
+      setTrackingId(null);
+    }
+  };
+
+  const handleCheckPayment = async (orderId) => {
+    setTrackingId(orderId);
+    try {
+      const res = await orderService.checkPaymentStatus(orderId);
+      if (res.order) {
+        setOrders((prev) =>
+          prev.map((o) => (o._id === orderId ? res.order : o)),
+        );
+      }
+      toast.success(res.message || "Payment status updated");
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Could not verify payment");
+    } finally {
+      setTrackingId(null);
+    }
+  };
+
+  const handleRetryPayment = async (order) => {
+    setTrackingId(order._id);
+    try {
+      if (!import.meta.env.VITE_RAZORPAY_KEY_ID) {
+        throw new Error("Configure Razorpay before paying");
+      }
+      if (!window.Razorpay) {
+        await new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = "https://checkout.razorpay.com/v1/checkout.js";
+          script.onload = resolve;
+          script.onerror = reject;
+          document.head.append(script);
+        });
+      }
+      const razorpayOrder = await orderService.retryPayment(order._id);
+      const options = {
+        key: import.meta.env.VITE_RAZORPAY_KEY_ID,
+        amount: razorpayOrder.amount,
+        currency: razorpayOrder.currency,
+        name: "VASTRA",
+        description: "Order Payment",
+        order_id: razorpayOrder.id,
+        handler: async (response) => {
+          try {
+            await orderService.verifyRazorpayPayment(response);
+            toast.success("Payment verified! Order confirmed.");
+            loadOrders();
+          } catch {
+            toast.error("Payment verification failed");
+          }
+        },
+        prefill: {
+          name: `${order.address?.firstName || ""} ${order.address?.lastName || ""}`.trim(),
+          email: order.address?.email,
+          contact: order.address?.phone,
+        },
+        theme: { color: "#7a1025" },
+      };
+      new window.Razorpay(options).open();
+    } catch (error) {
+      toast.error(error.response?.data?.message || error.message || "Could not retry payment");
     } finally {
       setTrackingId(null);
     }
@@ -607,7 +564,15 @@ export default function Order() {
         >
           {filteredOrders.map((order, orderIdx) => {
             const isExpanded = expandedId === order._id;
+            const isPendingOnline =
+              order.paymentMethod === "Razorpay" &&
+              !order.payment &&
+              order.paymentStatus !== "PAID" &&
+              ["AWAITING_PAYMENT", "PAYMENT_EXPIRED"].includes(order.status);
+            const isAwaitingPayment =
+              order.status === "AWAITING_PAYMENT" && !order.payment;
             const canCancel = [
+              "AWAITING_PAYMENT",
               "Order Placed",
               "Packing",
               "Partially Cancelled",
@@ -681,11 +646,23 @@ export default function Order() {
                         </>
                       ) : (
                         <>
-                          <LuClock /> {order.paymentMethod === "COD" ? "Pay on Delivery" : "Pending"}
+                          <LuClock />{" "}
+                          {order.paymentMethod === "COD"
+                            ? "Cash Due"
+                            : order.paymentStatus === "EXPIRED"
+                              ? "Payment Expired"
+                              : order.paymentStatus === "FAILED"
+                                ? "Payment Failed"
+                                : "Payment Pending"}
                         </>
                       )}
                     </span>
-                    <strong className="orderAmount">{money(order.amount)}</strong>
+                    <strong className="orderAmount">
+                      <small style={{ fontSize: 10, fontFamily: "inherit", color: "#796860", marginRight: 6, fontWeight: 600 }}>
+                        {order.payment ? "Paid" : "Due"}
+                      </small>
+                      {money(order.amount)}
+                    </strong>
                   </div>
                 </div>
 
@@ -734,14 +711,34 @@ export default function Order() {
                   })}
                 </div>
 
-                {/* Timeline */}
-                <div className="orderTimelineWrap">
-                  <OrderTimeline
-                    status={order.status}
-                    cancelledAt={order.cancelledAt}
-                    returnRequestedAt={order.returnRequestedAt}
-                  />
-                </div>
+                {/* Timeline (hidden for unconfirmed Razorpay payments) */}
+                {!isPendingOnline ? (
+                  <div className="orderTimelineWrap">
+                    <OrderTimeline
+                      status={order.status}
+                      cancelledAt={order.cancelledAt}
+                      returnRequestedAt={order.returnRequestedAt}
+                    />
+                  </div>
+                ) : (
+                  <div className="orderTimelineWrap">
+                    <div className="orderStatusNote return">
+                      <LuClock />
+                      <div>
+                        <strong>
+                          {order.status === "PAYMENT_EXPIRED"
+                            ? "Payment Expired"
+                            : "Payment Pending · Order Not Confirmed"}
+                        </strong>
+                        <span>
+                          {order.status === "PAYMENT_EXPIRED"
+                            ? "Your reserved pieces were released. Please place a new order."
+                            : "Complete payment to confirm your order and begin fulfillment."}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 {/* Expandable Details */}
                 <AnimatePresence>
@@ -1066,25 +1063,56 @@ export default function Order() {
                   </button>
 
                   <div className="orderActionBtns">
-                    <button
-                      type="button"
-                      className="vOutlineBtn sm"
-                      onClick={() => downloadInvoice(order)}
-                    >
-                      <LuFileText /> Invoice
-                    </button>
+                    {!isPendingOnline && (
+                      <>
+                        <button
+                          type="button"
+                          className="vOutlineBtn sm"
+                          disabled={downloadingId === order._id}
+                          onClick={() => handleDownloadInvoice(order)}
+                        >
+                          <LuFileText />{" "}
+                          {downloadingId === order._id ? "Generating..." : "Download Invoice"}
+                        </button>
 
-                    <button
-                      type="button"
-                      className="vOutlineBtn sm"
-                      disabled={trackingId === order._id}
-                      onClick={() => handleTrackOrder(order._id)}
-                    >
-                      <LuRefreshCw
-                        className={trackingId === order._id ? "spinIcon" : ""}
-                      />{" "}
-                      Track Order
-                    </button>
+                        <button
+                          type="button"
+                          className="vOutlineBtn sm"
+                          disabled={trackingId === order._id}
+                          onClick={() => handleTrackOrder(order._id)}
+                        >
+                          <LuRefreshCw
+                            className={trackingId === order._id ? "spinIcon" : ""}
+                          />{" "}
+                          Track Order
+                        </button>
+                      </>
+                    )}
+
+                    {isAwaitingPayment && (
+                      <>
+                        <button
+                          type="button"
+                          className="vSaveAddrBtn"
+                          style={{ padding: "7px 14px", fontSize: 11 }}
+                          disabled={trackingId === order._id}
+                          onClick={() => handleRetryPayment(order)}
+                        >
+                          Retry Payment
+                        </button>
+                        <button
+                          type="button"
+                          className="vOutlineBtn sm"
+                          disabled={trackingId === order._id}
+                          onClick={() => handleCheckPayment(order._id)}
+                        >
+                          <LuRefreshCw
+                            className={trackingId === order._id ? "spinIcon" : ""}
+                          />{" "}
+                          Check Payment Status
+                        </button>
+                      </>
+                    )}
 
                     {canCancel && (
                       <button
@@ -1092,7 +1120,7 @@ export default function Order() {
                         className="vDangerBtn sm"
                         onClick={() => openCancelModal(order)}
                       >
-                        <LuX /> Cancel Order
+                        <LuX /> {isAwaitingPayment ? "Cancel Payment" : "Cancel Order"}
                       </button>
                     )}
 

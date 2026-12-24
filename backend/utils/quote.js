@@ -30,5 +30,7 @@ export function quote(lines, products) {
   });
   if (!Number.isSafeInteger(paise) || paise < 1)
     throw Error("Invalid subtotal");
-  return { items, amount: paise / 100 + (paise >= 99900 ? 0 : 10) };
+  const subtotal = paise / 100;
+  const shippingFee = paise >= 99900 ? 0 : 10;
+  return { items, subtotal, shippingFee, amount: subtotal + shippingFee };
 }

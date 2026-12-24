@@ -259,11 +259,10 @@ export default function Refunds() {
               key={t.key}
               type="button"
               onClick={() => setFilter(t.key)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                filter === t.key
-                  ? "bg-blue-600 text-white shadow-md shadow-blue-600/30"
-                  : "bg-slate-800/80 text-slate-400 hover:text-white border border-slate-700/80"
-              }`}
+              className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${filter === t.key
+                ? "bg-blue-600 text-white shadow-md shadow-blue-600/30"
+                : "bg-slate-800/80 text-slate-400 hover:text-white border border-slate-700/80"
+                }`}
             >
               {t.label}
             </button>
@@ -312,9 +311,8 @@ export default function Refunds() {
                   </p>
                 </div>
                 <span
-                  className={`px-3 py-1 rounded-full text-xs font-semibold border capitalize ${
-                    REFUND_BADGE[order.refundStatus || "none"]
-                  }`}
+                  className={`px-3 py-1 rounded-full text-xs font-semibold border capitalize ${REFUND_BADGE[order.refundStatus || "none"]
+                    }`}
                 >
                   Refund: {order.refundStatus || "none"}
                 </span>
@@ -382,9 +380,8 @@ export default function Refunds() {
                             {rf.type} · {rf.method})
                           </span>
                           <span
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-semibold capitalize ${
-                              REFUND_BADGE[rf.status]
-                            }`}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-semibold capitalize ${REFUND_BADGE[rf.status]
+                              }`}
                           >
                             {rf.status === "processed" ? (
                               <LuCircleCheck className="w-3 h-3" />

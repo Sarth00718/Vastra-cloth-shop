@@ -112,6 +112,12 @@ export default function PlaceOrder() {
           toast.error("Payment verification failed");
         }
       },
+      modal: {
+        ondismiss: () => {
+          toast("Payment pending — you can retry or check status in My Orders.");
+          navigate("/order");
+        },
+      },
       prefill: {
         name: `${addressForPrefill.firstName} ${addressForPrefill.lastName}`.trim(),
         email: addressForPrefill.email,

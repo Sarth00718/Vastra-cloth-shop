@@ -662,9 +662,21 @@ dialog:has(.stack) {
 .save[aria-pressed="true"] {
   animation: rise 0.45s both;
 }
-.quick {
+.vgrid article b {
   display: inline-block;
-  margin-top: 10px;
+  margin-top: 12px;
+  vertical-align: middle;
+}
+.quick {
+  display: inline-flex;
+  align-items: center;
+  margin: 12px 0 0 18px;
+  padding: 7px 16px;
+  font-size: 12px;
+  letter-spacing: 0.03em;
+  border-color: #d9cbb6;
+  background: var(--paper);
+  vertical-align: middle;
 }
 .buy .save {
   border-radius: 50%;
@@ -674,37 +686,51 @@ dialog:has(.stack) {
   color: white;
 }
 dialog:has(.compact) {
-  width: min(95%, 920px);
-  max-height: 93dvh;
+  width: min(94%, 940px);
+  max-height: 92dvh;
+  border: 1px solid var(--line);
+  box-shadow: 0 24px 64px #24080e2e;
 }
 .compact {
   margin: 0;
-  gap: 3vw;
+  gap: 34px;
   text-align: left;
+  align-items: start;
 }
 .compact h1 {
-  font: 500 clamp(26px, 3vw, 48px)/1.05 var(--serif);
+  font: 500 clamp(26px, 2.8vw, 44px)/1.08 var(--serif);
   text-transform: capitalize;
+  margin: 6px 0 10px;
 }
 .compact p {
-  margin: 8px 0;
+  margin: 10px 0;
   font-size: 14px;
+  line-height: 1.6;
+  color: #544640;
 }
 .compact > section {
-  padding: 10px 0;
+  padding: 8px 4px 10px;
 }
 .compact .sizes {
-  gap: 5px;
-  margin: 10px 0;
+  gap: 8px;
+  margin: 12px 0 14px;
+  flex-wrap: wrap;
 }
 .compact .sizes button {
-  padding: 7px 12px;
+  padding: 8px 15px;
 }
 .compact .buy {
-  margin: 12px 0;
+  gap: 12px;
+  margin: 16px 0 12px;
+}
+.compact .buy .cta {
+  margin-top: 0;
+  border-radius: 999px;
 }
 .compact .full img {
   height: 55vh;
+  border-radius: 14px;
+  background: var(--paper);
 }
 .lifted .full img {
   height: 45vh;

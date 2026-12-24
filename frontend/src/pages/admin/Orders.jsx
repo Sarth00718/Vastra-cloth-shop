@@ -8,6 +8,7 @@ import { LuSearch, LuDownload, LuRefreshCw, LuPackage, LuPhone, LuCircleCheck, L
 
 const STATUS_OPTIONS = [
   'All',
+  'AWAITING_PAYMENT',
   'Order Placed',
   'Packing',
   'Partially Cancelled',
@@ -15,12 +16,14 @@ const STATUS_OPTIONS = [
   'Out for delivery',
   'Delivered',
   'Cancelled',
+  'PAYMENT_EXPIRED',
   'Return Requested',
   'Return Approved',
   'Returned',
 ];
 
 const STATUS_COLORS = {
+  'AWAITING_PAYMENT': 'text-amber-300 bg-amber-500/10 border-amber-500/30',
   'Order Placed': 'text-blue-400 bg-blue-500/10 border-blue-500/30',
   'Packing': 'text-yellow-400 bg-yellow-500/10 border-yellow-500/30',
   'Partially Cancelled': 'text-amber-300 bg-amber-500/10 border-amber-500/30',
@@ -28,6 +31,7 @@ const STATUS_COLORS = {
   'Out for delivery': 'text-cyan-400 bg-cyan-500/10 border-cyan-500/30',
   'Delivered': 'text-green-400 bg-green-500/10 border-green-500/30',
   'Cancelled': 'text-red-400 bg-red-500/10 border-red-500/30',
+  'PAYMENT_EXPIRED': 'text-slate-400 bg-slate-500/10 border-slate-500/30',
   'Return Requested': 'text-orange-400 bg-orange-500/10 border-orange-500/30',
   'Return Approved': 'text-amber-300 bg-amber-500/10 border-amber-500/30',
   'Returned': 'text-slate-300 bg-slate-500/10 border-slate-500/30',
@@ -60,6 +64,8 @@ function Orders() {
   const [statusFilter, setStatusFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [page, setPage] = useState(1);
+  const [codConfirmOrder, setCodConfirmOrder] = useState(null);
+  const [invoiceBusyId, setInvoiceBusyId] = useState(null);
   const { serverurl } = useContext(authDataContext);
   const PER_PAGE = 10;
 
@@ -79,16 +85,63 @@ function Orders() {
     }
   },[serverurl]);
 
-  const statusHandler = async (orderId, status) => {
+  const statusHandler = async (order, status, cashCollected = false) => {
+    const isUncollectedCod =
+      order.paymentMethod === 'COD' &&
+      !order.payment &&
+      order.paymentStatus !== 'PAID';
+
+    if (status === 'Delivered' && isUncollectedCod && !cashCollected) {
+      setCodConfirmOrder(order);
+      return;
+    }
+
     try {
-      await axios.post(`${serverurl}/api/order/updatestatus`, { orderId, status }, {
+      const res = await axios.post(
+        `${serverurl}/api/order/updatestatus`,
+        { orderId: order._id, status, ...(cashCollected ? { cashCollected: true } : {}) },
+        {
+          withCredentials: true,
+          headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
+        },
+      );
+      const updated = res.data?.order;
+      toast.success(
+        cashCollected ? 'Cash collection confirmed & delivered!' : 'Order status updated!',
+      );
+      setOrders(prev =>
+        prev.map(o =>
+          o._id === order._id ? updated || { ...o, status } : o,
+        ),
+      );
+      setCodConfirmOrder(null);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update order status.');
+    }
+  };
+
+  const downloadAdminInvoice = async (order) => {
+    if (invoiceBusyId === order._id) return;
+    setInvoiceBusyId(order._id);
+    try {
+      const res = await axios.get(`${serverurl}/api/order/admin/${order._id}/invoice`, {
         withCredentials: true,
+        responseType: 'blob',
         headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
       });
-      toast.success('Order status updated!');
-      setOrders(prev => prev.map(o => o._id === orderId ? { ...o, status } : o));
-    } catch {
-      toast.error('Failed to update order status.');
+      const url = URL.createObjectURL(res.data);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `VASTRA-${order.invoiceNumber || `Invoice-${order._id?.slice(-8)}`}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast.success('Invoice PDF downloaded');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to download invoice PDF');
+    } finally {
+      setInvoiceBusyId(null);
     }
   };
 
@@ -142,9 +195,9 @@ function Orders() {
       </div>
 
       {/* Filters */}
-      <div className="flex flex-col lg:flex-row gap-4 mb-6">
+      <div className="flex flex-col gap-4 mb-6">
         {/* Search */}
-        <div className="relative flex-1 min-w-0">
+        <div className="relative w-full max-w-xl">
           <LuSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 w-5 h-5" />
           <input
             type="text"
@@ -198,7 +251,7 @@ function Orders() {
                 initial={{ opacity: 0, y: 15 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.25, delay: index * 0.04 }}
-                className="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5 flex flex-col lg:flex-row gap-5 hover:border-slate-700/80 transition-all shadow-lg shadow-black/20"
+                className="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5 flex flex-col lg:grid lg:grid-cols-[44px_minmax(0,1fr)_195px_185px] lg:items-start gap-5 hover:border-slate-700/80 transition-all shadow-lg shadow-black/20"
               >
                 {/* Icon */}
                 <div className="w-10 h-10 bg-blue-600/10 border border-blue-500/20 rounded-xl flex items-center justify-center shrink-0">
@@ -235,29 +288,56 @@ function Orders() {
                 </div>
 
                 {/* Metadata */}
-                <div className="flex flex-col gap-1 text-xs text-slate-400 shrink-0 lg:border-l lg:border-slate-800/80 lg:pl-5">
+                <div className="flex flex-col gap-1 text-xs text-slate-400 w-full lg:border-l lg:border-slate-800/80 lg:pl-5">
                   <p>Items: <span className="text-slate-200 font-medium">{order.items?.length || 0}</span></p>
                   <p>Method: <span className="text-slate-200 font-medium">{order.paymentMethod}</span></p>
-                  <p className="flex items-center gap-1">Payment: <span className={`inline-flex items-center gap-1 font-medium ${order.payment ? 'text-green-400' : 'text-yellow-400'}`}>{order.payment ? <><LuCircleCheck className="w-3.5 h-3.5" /> Paid</> : <><LuClock className="w-3.5 h-3.5" /> Pending</>}</span></p>
+                  <p className="flex items-center gap-1">
+                    Payment:{' '}
+                    <span className={`inline-flex items-center gap-1 font-medium ${order.payment ? 'text-green-400' : 'text-yellow-400'}`}>
+                      {order.payment ? (
+                        <><LuCircleCheck className="w-3.5 h-3.5" /> Paid</>
+                      ) : (
+                        <><LuClock className="w-3.5 h-3.5" /> {order.paymentMethod === 'COD' ? 'Cash Due' : 'Pending'}</>
+                      )}
+                    </span>
+                  </p>
                   <p>Date: <span className="text-slate-300">{new Date(order.date).toLocaleDateString()}</span></p>
                   <p className="text-lg font-bold text-white mt-1">₹{order.amount?.toLocaleString('en-IN')}</p>
                 </div>
 
-                {/* Status selector */}
-                <div className="shrink-0 flex flex-col justify-center gap-2 lg:border-l lg:border-slate-800/80 lg:pl-5">
-                  <select
-                    value={order.status}
-                    disabled={order.status === 'Cancelled'}
-                    onChange={e => statusHandler(order._id, e.target.value)}
-                    className="bg-slate-800/90 text-white text-xs px-3 py-2.5 rounded-xl border border-slate-700 hover:border-slate-600 focus:outline-none focus:border-blue-500 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed min-w-[150px] transition-all"
-                  >
-                    {STATUS_OPTIONS.filter(s => s !== 'All').map(s => (
-                      <option key={s} value={s} className="bg-slate-900 text-slate-100 py-1">{s}</option>
-                    ))}
-                  </select>
+                {/* Status selector — only valid next transitions */}
+                <div className="w-full flex flex-col justify-center gap-2 lg:border-l lg:border-slate-800/80 lg:pl-5">
+                  {(() => {
+                    const nextOpts = order.allowedNextStatuses || [];
+                    const selectOpts = [order.status, ...nextOpts];
+                    const disabled = nextOpts.length === 0;
+                    return (
+                      <select
+                        value={order.status}
+                        disabled={disabled}
+                        onChange={e => statusHandler(order, e.target.value)}
+                        className="w-full bg-slate-800/90 text-white text-xs px-3 py-2.5 rounded-xl border border-slate-700 hover:border-slate-600 focus:outline-none focus:border-blue-500 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                      >
+                        {selectOpts.map(s => (
+                          <option key={s} value={s} className="bg-slate-900 text-slate-100 py-1">{s}</option>
+                        ))}
+                      </select>
+                    );
+                  })()}
                   <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold text-center border ${STATUS_COLORS[order.status] || ''}`}>
                     {order.status}
                   </span>
+                  {!['AWAITING_PAYMENT', 'PAYMENT_EXPIRED'].includes(order.status) && (
+                    <button
+                      type="button"
+                      disabled={invoiceBusyId === order._id}
+                      onClick={() => downloadAdminInvoice(order)}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold border border-slate-700 cursor-pointer disabled:opacity-50"
+                    >
+                      <LuDownload className="w-3.5 h-3.5" />
+                      {invoiceBusyId === order._id ? 'Generating...' : 'Invoice PDF'}
+                    </button>
+                  )}
                 </div>
               </motion.div>
             ))}
@@ -287,6 +367,35 @@ function Orders() {
             Next
             <LuChevronRight className="w-4 h-4" />
           </button>
+        </div>
+      )}
+      {/* COD Cash Collection Confirmation Modal */}
+      {codConfirmOrder && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl p-6 max-w-md w-full space-y-4">
+            <h3 className="text-lg font-bold text-white">Confirm COD Cash Collection</h3>
+            <p className="text-sm text-slate-300">
+              Confirm that <strong>₹{Number(codConfirmOrder.amount || 0).toLocaleString('en-IN')}</strong> was collected from{' '}
+              <strong>{codConfirmOrder.address?.firstName} {codConfirmOrder.address?.lastName}</strong> for order{' '}
+              <code>#{codConfirmOrder._id?.slice(-8).toUpperCase()}</code> before marking it Delivered.
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setCodConfirmOrder(null)}
+                className="px-4 py-2 rounded-xl bg-slate-800 text-slate-200 text-xs font-semibold border border-slate-700 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => statusHandler(codConfirmOrder, 'Delivered', true)}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
+              >
+                Confirm Collected &amp; Delivered
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </AdminLayout>

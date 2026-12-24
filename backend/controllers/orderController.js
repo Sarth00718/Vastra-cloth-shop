@@ -24,6 +24,13 @@ import {
   computeAggregateRefundState,
   validateRefundAmount,
 } from "../utils/refund.js";
+import {
+  getAllowedNextStatuses,
+  isValidTransition,
+} from "../utils/orderTransitions.js";
+
+const PAYMENT_EXPIRY_MS =
+  Math.max(5, Number(process.env.PAYMENT_EXPIRY_MINUTES) || 30) * 60 * 1000;
 async function verifiedOrder(lines) {
   if (
     !lines.every(
@@ -76,8 +83,12 @@ export const placeOrder = asyncHandler(async (req, res) => {
           ...snapshot,
           address,
           userId,
+          status: "Order Placed",
+          orderStatus: "Order Placed",
           paymentMethod: "COD",
+          paymentStatus: "COD_PENDING",
           payment: false,
+          stockReserved: false,
           stockDeducted: true,
           date: Date.now(),
         },
@@ -108,14 +119,32 @@ export const placeOrderRazor = asyncHandler(async (req, res) => {
   if (!snapshot)
     return sendError(res, "Check item sizes, availability and quantities", 400);
 
-  const newOrder = await Order.create({
-    ...snapshot,
-    address,
-    userId,
-    paymentMethod: "Razorpay",
-    payment: false,
-    stockDeducted: false,
-    date: Date.now(),
+  const now = Date.now();
+  const paymentExpiresAt = now + PAYMENT_EXPIRY_MS;
+
+  // Atomically reserve stock and create an AWAITING_PAYMENT record.
+  const newOrder = await Order.db.transaction(async (session) => {
+    await deductStock(snapshot.items, session);
+    const [order] = await Order.create(
+      [
+        {
+          ...snapshot,
+          address,
+          userId,
+          status: "AWAITING_PAYMENT",
+          orderStatus: "AWAITING_PAYMENT",
+          paymentMethod: "Razorpay",
+          paymentStatus: "PENDING",
+          payment: false,
+          stockReserved: true,
+          stockDeducted: false,
+          paymentExpiresAt,
+          date: now,
+        },
+      ],
+      { session },
+    );
+    return order;
   });
 
   const options = {
@@ -124,18 +153,57 @@ export const placeOrderRazor = asyncHandler(async (req, res) => {
     receipt: newOrder._id.toString(),
   };
 
-  const razorpayOrder = await new Promise((resolve, reject) => {
-    razorpayInstance.orders.create(options, (err, order) => {
-      if (err) reject(err);
-      else resolve(order);
+  let razorpayOrder;
+  try {
+    razorpayOrder = await new Promise((resolve, reject) => {
+      razorpayInstance.orders.create(options, (err, order) => {
+        if (err) reject(err);
+        else resolve(order);
+      });
     });
-  });
+  } catch (err) {
+    // Release reserved stock if Razorpay order initiation fails.
+    await Order.db.transaction(async (session) => {
+      const failed = await Order.findOneAndUpdate(
+        { _id: newOrder._id, stockReserved: true },
+        {
+          $set: {
+            status: "Cancelled",
+            orderStatus: "Cancelled",
+            paymentStatus: "FAILED",
+            stockReserved: false,
+            cancelReason: "Payment initiation failed",
+            cancelledAt: Date.now(),
+          },
+        },
+        { session },
+      );
+      if (failed) {
+        for (const line of failed.items || []) {
+          await Product.updateOne(
+            { _id: line._id },
+            { $inc: { stock: line.quantity } },
+            { session },
+          );
+        }
+      }
+    });
+    return sendError(
+      res,
+      err?.error?.description || err?.message || "Failed to initialize Razorpay payment",
+      502,
+    );
+  }
 
   await Order.updateOne(
     { _id: newOrder._id },
     { $set: { gatewayOrder: razorpayOrder.id } },
   );
-  return sendSuccess(res, razorpayOrder, "Razorpay order created");
+  return sendSuccess(
+    res,
+    { ...razorpayOrder, appOrderId: newOrder._id, paymentExpiresAt },
+    "Razorpay order created",
+  );
 });
 
 // ─── VERIFY RAZORPAY ──────────────────────────────────────────────────────────
@@ -221,9 +289,9 @@ async function finalizePayment(order, payment) {
   )
     return null;
 
-  // Handle delayed payment confirmation on an already-cancelled order:
+  // Handle delayed payment confirmation on an already-cancelled or expired order:
   // record payment without deducting stock, then initiate automatic refund.
-  if (order.status === "Cancelled") {
+  if (["Cancelled", "PAYMENT_EXPIRED"].includes(order.status)) {
     const now = Date.now();
     const refundEntry = {
       source: "cancellation",
@@ -231,15 +299,21 @@ async function finalizePayment(order, payment) {
       type: "full",
       amount: order.amount,
       status: "pending",
-      reason: "Delayed payment after order cancellation",
+      reason: "Delayed payment after order cancellation/expiry",
       initiatedBy: "system",
       initiatedAt: now,
     };
     const marked = await Order.findOneAndUpdate(
-      { _id: order._id, payment: false, status: "Cancelled" },
+      {
+        _id: order._id,
+        payment: false,
+        status: { $in: ["Cancelled", "PAYMENT_EXPIRED"] },
+      },
       {
         $set: {
           payment: true,
+          paymentStatus: "PAID",
+          paidAt: now,
           paymentId: payment.id,
           stockDeducted: false,
           refundStatus: "pending",
@@ -252,7 +326,7 @@ async function finalizePayment(order, payment) {
       const savedEntry = marked.refunds[marked.refunds.length - 1];
       const refund = await initiateRazorpayRefund(payment.id, order.amount, {
         orderId: String(order._id),
-        reason: "Delayed payment after order cancellation",
+        reason: "Delayed payment after order cancellation/expiry",
       });
       await Order.updateOne(
         { _id: order._id, "refunds._id": savedEntry._id },
@@ -269,18 +343,39 @@ async function finalizePayment(order, payment) {
       );
       await syncRefundAggregates(order._id);
     }
-    return "Cancelled";
+    return order.status;
   }
 
   try {
     await Order.db.transaction(async (session) => {
+      const now = Date.now();
       const result = await Order.updateOne(
-        { _id: order._id, payment: false, status: { $ne: "Cancelled" } },
-        { $set: { payment: true, paymentId: payment.id, stockDeducted: true } },
+        {
+          _id: order._id,
+          payment: false,
+          status: { $nin: ["Cancelled", "PAYMENT_EXPIRED"] },
+        },
+        {
+          $set: {
+            payment: true,
+            paymentStatus: "PAID",
+            paidAt: now,
+            paymentId: payment.id,
+            status:
+              order.status === "AWAITING_PAYMENT" ? "Order Placed" : order.status,
+            orderStatus:
+              order.status === "AWAITING_PAYMENT" ? "Order Placed" : order.status,
+            stockDeducted: true,
+            stockReserved: false,
+          },
+        },
         { session },
       );
       if (result.modifiedCount) {
-        await deductStock(order.items, session);
+        // Only deduct stock if it was NOT already reserved at order initiation.
+        if (!order.stockReserved && !order.stockDeducted) {
+          await deductStock(order.items, session);
+        }
         const user = await User.findById(order.userId).session(session);
         if (user) {
           const cart = user.cartData || {};
@@ -306,15 +401,19 @@ async function finalizePayment(order, payment) {
       {
         $set: {
           payment: true,
+          paymentStatus: "PAID",
+          paidAt: Date.now(),
           paymentId: payment.id,
           stockDeducted: false,
+          stockReserved: false,
           status: "Stock review",
+          orderStatus: "Stock review",
         },
       },
     );
     return "Stock review";
   }
-  return order.status;
+  return order.status === "AWAITING_PAYMENT" ? "Order Placed" : order.status;
 }
 
 export const paymentWebhook = asyncHandler(async (req, res) => {
@@ -333,6 +432,7 @@ export const paymentWebhook = asyncHandler(async (req, res) => {
   if (!crypto.timingSafeEqual(expected, Buffer.from(signature, "hex")))
     return sendError(res, "Invalid webhook", 400);
   const event = JSON.parse(req.body.toString());
+  const eventId = req.get("x-razorpay-event-id") || event.id || "";
 
   if (event.event === "payment.captured") {
     const payment = event.payload?.payment?.entity;
@@ -342,8 +442,17 @@ export const paymentWebhook = asyncHandler(async (req, res) => {
       paymentMethod: "Razorpay",
     });
     if (!order) return sendError(res, "Order not yet linked", 409);
+    if (eventId && order.processedWebhookEvents?.includes(eventId)) {
+      return res.sendStatus(204);
+    }
     if (!(await finalizePayment(order, payment)))
       return sendError(res, "Payment mismatch", 400);
+    if (eventId) {
+      await Order.updateOne(
+        { _id: order._id },
+        { $addToSet: { processedWebhookEvents: eventId } },
+      );
+    }
     return res.sendStatus(204);
   }
 
@@ -510,6 +619,7 @@ export const cancelOrder = asyncHandler(async (req, res) => {
       const pushOps = { cancellations: entry };
       if (refundEntry) pushOps.refunds = refundEntry;
 
+      const isAwaitingPayment = order.status === "AWAITING_PAYMENT" && !order.payment;
       const locked = await Order.findOneAndUpdate(
         {
           _id: orderId,
@@ -520,9 +630,13 @@ export const cancelOrder = asyncHandler(async (req, res) => {
         {
           $set: {
             status: plan.nextStatus,
+            orderStatus: plan.nextStatus,
             items: plan.nextItems,
             cancelReason: reason,
             cancelledAt: now,
+            ...(isAwaitingPayment
+              ? { paymentStatus: "FAILED", stockReserved: false }
+              : {}),
             ...(refundAmount > 0 ? { refundStatus: "pending" } : {}),
           },
           $push: pushOps,
@@ -657,15 +771,20 @@ export const returnOrder = asyncHandler(async (req, res) => {
 
 // ─── ADMIN: ALL ORDERS ────────────────────────────────────────────────────────
 export const allOrders = asyncHandler(async (req, res) => {
-  const { page = 1, limit = 20, status, search } = req.query;
+  const { page = 1, limit = 20, status } = req.query;
   const query = {};
   if (status) query.status = status;
 
   const skip = (Number(page) - 1) * Number(limit);
-  const [orders, total] = await Promise.all([
+  const [rawOrders, total] = await Promise.all([
     Order.find(query).sort({ date: -1 }).skip(skip).limit(Number(limit)).lean(),
     Order.countDocuments(query),
   ]);
+
+  const orders = rawOrders.map((o) => ({
+    ...o,
+    allowedNextStatuses: getAllowedNextStatuses(o),
+  }));
 
   return res.status(200).json({
     success: true,
@@ -681,59 +800,61 @@ export const allOrders = asyncHandler(async (req, res) => {
 
 // ─── ADMIN: UPDATE STATUS ─────────────────────────────────────────────────────
 export const updateStatus = asyncHandler(async (req, res) => {
-  const { orderId, status } = req.body;
-  const validStatuses = [
-    "Order Placed",
-    "Packing",
-    "Partially Cancelled",
-    "Shipped",
-    "Out for delivery",
-    "Delivered",
-    "Cancelled",
-    "Return Requested",
-    "Return Approved",
-    "Returned",
-  ];
-  if (!validStatuses.includes(status))
-    return sendError(res, "Invalid status", 400);
-
+  const { orderId, status, cashCollected } = req.body;
   const existing = await Order.findById(orderId).lean();
   if (!existing) return sendError(res, "Order not found", 404);
-  if (existing.status === "Cancelled" && status !== "Cancelled") {
-    return sendError(res, "Cancelled orders cannot be reopened", 400);
+
+  if (!isValidTransition(existing, status)) {
+    return sendError(
+      res,
+      `Invalid transition from ${existing.status} to ${status}`,
+      400,
+    );
   }
 
-  const updateSet = { status };
-  if (status === "Delivered" && !existing.deliveredAt) {
-    updateSet.deliveredAt = Date.now();
+  // Enforce cash collection confirmation before marking COD order Delivered
+  const isUncollectedCod =
+    existing.paymentMethod === "COD" &&
+    existing.paymentStatus !== "PAID" &&
+    !existing.payment;
+
+  if (status === "Delivered" && isUncollectedCod && !cashCollected) {
+    return sendError(
+      res,
+      "Confirm cash collection before marking a COD order as Delivered",
+      400,
+    );
   }
 
-  const order = await Order.findOneAndUpdate(
-    { _id: orderId, $or: [{ payment: true }, { paymentMethod: "COD" }] },
+  const now = Date.now();
+  const updateSet = { status, orderStatus: status };
+  if (status === "Delivered") {
+    if (!existing.deliveredAt) updateSet.deliveredAt = now;
+    if (isUncollectedCod && cashCollected) {
+      updateSet.payment = true;
+      updateSet.paymentStatus = "PAID";
+      updateSet.paidAt = now;
+      updateSet.cashCollectedBy = "admin";
+    }
+  }
+
+  const order = await Order.findByIdAndUpdate(
+    orderId,
     { $set: updateSet },
     { new: true },
+  ).lean();
+
+  return sendSuccess(
+    res,
+    { order: { ...order, allowedNextStatuses: getAllowedNextStatuses(order) } },
+    "Status updated",
   );
-  if (!order) return sendError(res, "Order not found", 404);
-  return sendSuccess(res, { order }, "Status updated");
 });
 
 // ─── ADMIN: ANALYTICS OVERVIEW ────────────────────────────────────────────────
 export const getAnalytics = asyncHandler(async (req, res) => {
   const counted = {
-    $or: [
-      { payment: true },
-      {
-        paymentMethod: "COD",
-        status: {
-          $in: [
-            "Delivered",
-            "Return Requested",
-            "Return Approved",
-            "Returned",
-          ],
-        },
-      },
-    ],
+    $or: [{ paymentStatus: "PAID" }, { payment: true }],
   };
   const netRevenueExpr = {
     $max: [0, { $subtract: ["$amount", { $ifNull: ["$refundedAmount", 0] }] }],
@@ -1211,4 +1332,155 @@ export const reconcileRefund = asyncHandler(async (req, res) => {
     { order: updated, gatewayStatus: remote?.status },
     `Reconciled: ${nextStatus}`,
   );
+});
+
+// ─── USER: RETRY PENDING RAZORPAY PAYMENT ─────────────────────────────────────
+export const retryPayment = asyncHandler(async (req, res) => {
+  const { orderId } = req.params;
+  if (!/^[a-f0-9]{24}$/i.test(orderId)) {
+    return sendError(res, "Invalid order ID", 400);
+  }
+
+  const order = await Order.findOne({ _id: orderId, userId: req.userId }).lean();
+  if (!order) return sendError(res, "Order not found", 404);
+  if (order.paymentMethod !== "Razorpay") {
+    return sendError(res, "Retry payment is only for Razorpay orders", 400);
+  }
+  if (order.payment || order.paymentStatus === "PAID") {
+    return sendError(res, "Order is already paid", 400);
+  }
+  if (order.status !== "AWAITING_PAYMENT") {
+    return sendError(res, `Cannot retry payment for ${order.status} order`, 400);
+  }
+  if (order.paymentExpiresAt && Date.now() > order.paymentExpiresAt) {
+    await Order.db.transaction(async (session) => {
+      const expired = await Order.findOneAndUpdate(
+        { _id: order._id, status: "AWAITING_PAYMENT", payment: false },
+        {
+          $set: {
+            status: "PAYMENT_EXPIRED",
+            orderStatus: "PAYMENT_EXPIRED",
+            paymentStatus: "EXPIRED",
+            stockReserved: false,
+          },
+        },
+        { session },
+      );
+      if (expired && expired.stockReserved) {
+        for (const line of expired.items || []) {
+          await Product.updateOne(
+            { _id: line._id },
+            { $inc: { stock: line.quantity } },
+            { session },
+          );
+        }
+      }
+    });
+    return sendError(res, "Payment window expired. Please place a new order.", 410);
+  }
+
+  // Reuse existing Razorpay order ID to prevent duplicate orders
+  if (order.gatewayOrder) {
+    return sendSuccess(
+      res,
+      {
+        id: order.gatewayOrder,
+        amount: Math.round(order.amount * 100),
+        currency: "INR",
+        appOrderId: order._id,
+        paymentExpiresAt: order.paymentExpiresAt,
+      },
+      "Ready to retry payment",
+    );
+  }
+
+  const razorpayOrder = await new Promise((resolve, reject) => {
+    razorpayInstance.orders.create(
+      {
+        amount: Math.round(order.amount * 100),
+        currency: "INR",
+        receipt: order._id.toString(),
+      },
+      (err, created) => (err ? reject(err) : resolve(created)),
+    );
+  });
+
+  await Order.updateOne(
+    { _id: order._id },
+    { $set: { gatewayOrder: razorpayOrder.id } },
+  );
+
+  return sendSuccess(
+    res,
+    { ...razorpayOrder, appOrderId: order._id, paymentExpiresAt: order.paymentExpiresAt },
+    "Ready to retry payment",
+  );
+});
+
+// ─── USER: CHECK & RECONCILE PENDING RAZORPAY PAYMENT ─────────────────────────
+export const checkPaymentStatus = asyncHandler(async (req, res) => {
+  const { orderId } = req.params;
+  if (!/^[a-f0-9]{24}$/i.test(orderId)) {
+    return sendError(res, "Invalid order ID", 400);
+  }
+
+  let order = await Order.findOne({ _id: orderId, userId: req.userId }).lean();
+  if (!order) return sendError(res, "Order not found", 404);
+
+  if (order.paymentMethod !== "Razorpay" || order.payment) {
+    return sendSuccess(res, { order }, "Payment status up to date");
+  }
+
+  if (order.gatewayOrder) {
+    try {
+      const resp = await razorpayInstance.orders.fetchPayments(order.gatewayOrder);
+      const captured = (resp?.items || []).find(
+        (p) =>
+          p.status === "captured" &&
+          p.currency === "INR" &&
+          Number(p.amount) === Math.round(order.amount * 100),
+      );
+      if (captured) {
+        await finalizePayment(order, captured);
+        order = await Order.findById(orderId).lean();
+        return sendSuccess(res, { order }, "Payment verified and order confirmed");
+      }
+    } catch {
+      // Gateway check failed; continue expiry evaluation
+    }
+  }
+
+  if (
+    order.status === "AWAITING_PAYMENT" &&
+    order.paymentExpiresAt &&
+    Date.now() > order.paymentExpiresAt
+  ) {
+    await Order.db.transaction(async (session) => {
+      const expired = await Order.findOneAndUpdate(
+        { _id: order._id, status: "AWAITING_PAYMENT", payment: false },
+        {
+          $set: {
+            status: "PAYMENT_EXPIRED",
+            orderStatus: "PAYMENT_EXPIRED",
+            paymentStatus: "EXPIRED",
+            stockReserved: false,
+          },
+        },
+        { session },
+      );
+      if (expired && expired.stockReserved) {
+        for (const line of expired.items || []) {
+          await Product.updateOne(
+            { _id: line._id },
+            { $inc: { stock: line.quantity } },
+            { session },
+          );
+        }
+      }
+    });
+    order = await Order.findById(orderId).lean();
+    return sendSuccess(res, { order }, "Payment expired and reserved stock released");
+  }
+
+  return sendSuccess(res, { order }, "Payment is still pending confirmation");
 });

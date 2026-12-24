@@ -194,18 +194,58 @@ const orderScheme = new mongoose.Schema(
       required: true,
       default: "Order Placed",
     },
+    orderStatus: {
+      type: String,
+    },
     paymentMethod: {
       type: String,
       required: true,
+    },
+    paymentStatus: {
+      type: String,
+      enum: [
+        "PENDING",
+        "COD_PENDING",
+        "PAID",
+        "FAILED",
+        "EXPIRED",
+        "REFUNDED",
+        "PARTIALLY_REFUNDED",
+      ],
+      default: "PENDING",
     },
     payment: {
       type: Boolean,
       required: true,
       default: false,
     },
+    subtotal: {
+      type: Number,
+    },
+    shippingFee: {
+      type: Number,
+      default: 0,
+    },
+    paidAt: {
+      type: Number,
+    },
+    paymentExpiresAt: {
+      type: Number,
+    },
+    cashCollectedBy: {
+      type: String,
+    },
+    processedWebhookEvents: {
+      type: [String],
+      default: [],
+    },
     date: {
       type: Number,
       required: true,
+    },
+    stockReserved: {
+      type: Boolean,
+      default: false,
     },
     stockDeducted: {
       type: Boolean,
@@ -271,6 +311,17 @@ const orderScheme = new mongoose.Schema(
     exchanges: {
       type: [exchangeRequestSchema],
       default: [],
+    },
+    invoiceNumber: {
+      type: String,
+      unique: true,
+      sparse: true,
+    },
+    invoiceIssuedAt: {
+      type: Number,
+    },
+    invoiceSnapshot: {
+      type: Object,
     },
   },
   { timestamps: true },

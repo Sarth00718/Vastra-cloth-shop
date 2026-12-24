@@ -32,4 +32,25 @@ export const orderService = {
     const res = await api.post(`/api/order/${orderId}/return`, { reason });
     return res.data;
   },
+  retryPayment: async (orderId) => {
+    const res = await api.post(`/api/order/${orderId}/retry-payment`);
+    return res.data;
+  },
+  checkPaymentStatus: async (orderId) => {
+    const res = await api.post(`/api/order/${orderId}/check-payment`);
+    return res.data;
+  },
+  downloadInvoicePdf: async (order) => {
+    const res = await api.get(`/api/order/${order._id}/invoice`, {
+      responseType: "blob",
+    });
+    const url = URL.createObjectURL(res.data);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `VASTRA-${order.invoiceNumber || `Invoice-${order._id?.slice(-8)}`}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
 };
