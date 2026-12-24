@@ -294,9 +294,16 @@ export default function Nav() {
             ) : user ? (
               <div className="stack">
                 <strong>{user.name}</strong>
-                <Link to="/order">My orders</Link>
+                <Link to="/profile" onClick={() => open("")}>
+                  My profile &amp; addresses
+                </Link>
+                <Link to="/order" onClick={() => open("")}>
+                  My orders
+                </Link>
                 {user.role === "admin" && (
-                  <Link to="/admin">Admin dashboard</Link>
+                  <Link to="/admin" onClick={() => open("")}>
+                    Admin dashboard
+                  </Link>
                 )}
                 <button
                   onClick={async () => {

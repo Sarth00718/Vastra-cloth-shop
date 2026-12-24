@@ -40,6 +40,7 @@ export default function Footer() {
           </div>
           <div>
             <h2>My account</h2>
+            {!preview && <Link to="/profile">My profile &amp; addresses</Link>}
             {!preview && <Link to="/order">My orders</Link>}
             <Link to="/wishlist">Wishlist</Link>
             <Link to="/cart">Shopping bag</Link>
@@ -76,6 +77,7 @@ export default function Footer() {
         <>
           <Link to="/contact">Contact</Link>
           <Link to="/privacy-policy">Privacy</Link>
+          <Link to="/profile">Profile</Link>
           <Link to="/order">Orders</Link>
         </>
       )}

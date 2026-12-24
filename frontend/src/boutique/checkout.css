@@ -324,6 +324,108 @@
   border-color: var(--wine);
   color: var(--wine);
 }
+.addressActions .setDefaultBtn:hover {
+  border-color: var(--gold);
+  color: #8c6429;
+  background: #fdf6e7;
+}
+
+.vEmptyInline {
+  padding: 32px 20px;
+  text-align: center;
+  background: var(--paper);
+  border: 1px dashed var(--line);
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  color: #5b4c46;
+}
+.vEmptyInline svg {
+  width: 28px;
+  height: 28px;
+  color: var(--wine);
+}
+.vEmptyInline p {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+
+/* Profile page */
+.profilePage {
+  padding-bottom: 72px;
+}
+.profileGrid {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+.profileSummary {
+  text-align: center;
+  position: sticky;
+  top: 102px;
+}
+.profileAvatar {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 1px solid #e3d3b8;
+  color: var(--wine);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.profileAvatar svg {
+  width: 28px;
+  height: 28px;
+}
+.profileSummary h2 {
+  font: 500 28px/1.15 var(--serif);
+  color: #1c1111;
+  margin: 4px 0 4px;
+}
+.profileEmail {
+  font-size: 13px;
+  color: #77665e;
+  margin: 0 0 20px;
+  word-break: break-word;
+}
+.profileLinks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.profileLinks a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 600;
+  color: #3a2a26;
+  transition: 0.18s;
+}
+.profileLinks a:hover {
+  border-color: var(--gold);
+  color: var(--wine);
+}
+@media (max-width: 960px) {
+  .profileGrid {
+    grid-template-columns: 1fr;
+  }
+  .profileSummary {
+    position: static;
+  }
+}
 
 /* Address Form */
 .addressFormHeader {

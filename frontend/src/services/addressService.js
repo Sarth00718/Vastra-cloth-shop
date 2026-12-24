@@ -17,4 +17,8 @@ export const addressService = {
     const res = await api.delete(`/api/user/addresses/${addressId}`);
     return res.data;
   },
+  setDefaultAddress: async (addressId) => {
+    const res = await api.patch(`/api/user/addresses/${addressId}/default`);
+    return res.data;
+  },
 };

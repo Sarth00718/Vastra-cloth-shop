@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 
 const addressSchema = new mongoose.Schema({
-  label: { type: String, trim: true, default: 'Home' },
+  label: { type: String, enum: ['Home', 'Office', 'Other'], default: 'Home' },
   firstName: { type: String, trim: true, required: true },
   lastName: { type: String, trim: true, required: true },
   email: { type: String, trim: true, required: true },

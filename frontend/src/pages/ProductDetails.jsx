@@ -56,7 +56,8 @@ export default function Details() {
 }
 export function Item({ p, compact, hanger }) {
   const { addToCart, cartItem } = useContext(shopDataContext);
-  const [size, choose] = useState(p.sizes.length === 1 ? p.sizes[0] : ""),
+  const sizes = p.sizes || [];
+  const [size, choose] = useState(sizes.length === 1 ? sizes[0] : ""),
     [active, set] = useState(p.image1),
     [zoom, toggle] = useState(false),
     [busy, wait] = useState(false);
@@ -129,7 +130,7 @@ export function Item({ p, compact, hanger }) {
         <b>Select size</b>{" "}
         <small>{p.stock > 0 ? "In stock" : "Sold out"}</small>
         <div className="sizes">
-          {p.sizes.map((s) => (
+          {sizes.map((s) => (
             <button
               key={s}
               aria-pressed={size === s}

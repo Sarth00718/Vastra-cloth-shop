@@ -13,14 +13,20 @@ const REQUIRED_ADDRESS_FIELDS = [
   "phone",
 ];
 
+const ADDRESS_TYPES = ["Home", "Office", "Other"];
+
 function sanitizeAddress(body = {}) {
   const cleanedPhone = String(body.phone || "")
     .trim()
     .replace(/^(\+91|0)/, "")
     .replace(/[\s-]/g, "");
+  const rawLabel = String(body.label || "Home").trim();
+  const normalizedLabel =
+    ADDRESS_TYPES.find((t) => t.toLowerCase() === rawLabel.toLowerCase()) ||
+    rawLabel;
 
   return {
-    label: String(body.label || "Home").trim().slice(0, 24) || "Home",
+    label: normalizedLabel,
     firstName: String(body.firstName || "").trim(),
     lastName: String(body.lastName || "").trim(),
     email: String(body.email || "").trim(),
@@ -35,6 +41,9 @@ function sanitizeAddress(body = {}) {
 }
 
 function validateAddress(addr) {
+  if (!ADDRESS_TYPES.includes(addr.label)) {
+    return "Address type must be Home, Office, or Other";
+  }
   for (const field of REQUIRED_ADDRESS_FIELDS) {
     if (!addr[field]) return `${field} is required`;
   }
@@ -136,4 +145,23 @@ export const deleteAddress = asyncHandler(async (req, res) => {
 
   await user.save();
   return sendSuccess(res, { addresses: user.addresses }, "Address removed");
+});
+
+export const setDefaultAddress = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.userId);
+  if (!user) return sendError(res, "User not found", 404);
+
+  const target = user.addresses.id(req.params.addressId);
+  if (!target) return sendError(res, "Address not found", 404);
+
+  for (const item of user.addresses) {
+    item.isDefault = String(item._id) === String(target._id);
+  }
+
+  await user.save();
+  return sendSuccess(
+    res,
+    { addresses: user.addresses, address: target },
+    "Default address updated",
+  );
 });
