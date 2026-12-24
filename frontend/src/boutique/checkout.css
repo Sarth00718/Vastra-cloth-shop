@@ -1445,6 +1445,98 @@
   color: #6b5850;
 }
 
+.exchangeFields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.exchangeFields label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #463732;
+}
+.exchangeFields select {
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  font-size: 13px;
+  color: #1c1111;
+}
+.evidenceUploadWrap {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+.evidenceThumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+.evidenceThumb {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.evidenceThumb img,
+.evidenceStatic {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+}
+.evidenceThumb button {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(28, 17, 17, 0.8);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.afterSalesTimeline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.asStep {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: white;
+  color: #8c7b72;
+}
+.asStep.done {
+  background: #eaf5ee;
+  border-color: #bde0ca;
+  color: #1e6239;
+}
+.asStep.active {
+  background: var(--wine);
+  border-color: var(--wine);
+  color: white;
+}
+
 /* ─── PRIVACY POLICY PAGE ──────────────────────────────────────────────────── */
 .privacyPage {
   padding-bottom: 72px;

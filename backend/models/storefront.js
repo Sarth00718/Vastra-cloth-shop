@@ -141,6 +141,8 @@ const schema = new Schema(
     description: text(240),
     support: { ...text(140), match: /^[^\s@]+@[^\s@]+\.[^\s@]+$/ },
     payments: text(120),
+    returnWindowDays: { type: Number, min: 0, max: 90, default: 7 },
+    exchangeWindowDays: { type: Number, min: 0, max: 90, default: 14 },
     aboutStory: new Schema(
       {
         heroTitle: text(80),

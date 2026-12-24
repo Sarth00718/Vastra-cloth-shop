@@ -69,6 +69,106 @@ const refundEntrySchema = new mongoose.Schema(
   { _id: true },
 );
 
+const historyEventSchema = new mongoose.Schema(
+  {
+    status: { type: String, required: true },
+    note: { type: String, trim: true },
+    at: { type: Number, required: true },
+    by: { type: String, enum: ["customer", "admin", "system"], default: "system" },
+  },
+  { _id: false },
+);
+
+const returnRequestSchema = new mongoose.Schema(
+  {
+    items: [
+      {
+        _id: String,
+        name: String,
+        size: String,
+        quantity: Number,
+        price: Number,
+      },
+    ],
+    reason: { type: String, trim: true, required: true },
+    comments: { type: String, trim: true },
+    images: { type: [String], default: [] },
+    status: {
+      type: String,
+      enum: [
+        "Requested",
+        "Approved",
+        "Pickup Scheduled",
+        "Picked Up",
+        "Received",
+        "Quality Check",
+        "Completed",
+        "Rejected",
+      ],
+      default: "Requested",
+    },
+    rejectionReason: { type: String, trim: true },
+    inspectionNote: { type: String, trim: true },
+    condition: { type: String, enum: ["", "good", "damaged"], default: "" },
+    restocked: { type: Boolean, default: false },
+    refundAmount: { type: Number, default: 0 },
+    refundId: { type: String },
+    history: { type: [historyEventSchema], default: [] },
+    requestedAt: { type: Number, required: true },
+  },
+  { _id: true, timestamps: true },
+);
+
+const exchangeRequestSchema = new mongoose.Schema(
+  {
+    originalItem: {
+      _id: String,
+      name: String,
+      size: String,
+      color: String,
+      quantity: Number,
+      price: Number,
+    },
+    replacementItem: {
+      _id: String,
+      name: String,
+      size: String,
+      color: String,
+      quantity: Number,
+      price: Number,
+      image1: String,
+    },
+    priceDifference: { type: Number, default: 0 },
+    reason: { type: String, trim: true, required: true },
+    comments: { type: String, trim: true },
+    images: { type: [String], default: [] },
+    status: {
+      type: String,
+      enum: [
+        "Requested",
+        "Approved",
+        "Pickup Scheduled",
+        "Received",
+        "Quality Check",
+        "Replacement Shipped",
+        "Delivered",
+        "Rejected",
+        "Cancelled",
+      ],
+      default: "Requested",
+    },
+    rejectionReason: { type: String, trim: true },
+    inspectionNote: { type: String, trim: true },
+    condition: { type: String, enum: ["", "good", "damaged"], default: "" },
+    replacementReserved: { type: Boolean, default: false },
+    originalRestocked: { type: Boolean, default: false },
+    replacementOrderId: { type: String },
+    history: { type: [historyEventSchema], default: [] },
+    requestedAt: { type: Number, required: true },
+  },
+  { _id: true, timestamps: true },
+);
+
 const orderScheme = new mongoose.Schema(
   {
     gatewayOrder: { type: String, index: true },
@@ -152,6 +252,25 @@ const orderScheme = new mongoose.Schema(
     returnInspectionNote: {
       type: String,
       trim: true,
+    },
+    deliveredAt: {
+      type: Number,
+    },
+    originalOrderId: {
+      type: String,
+      index: true,
+    },
+    isExchangeReplacement: {
+      type: Boolean,
+      default: false,
+    },
+    returns: {
+      type: [returnRequestSchema],
+      default: [],
+    },
+    exchanges: {
+      type: [exchangeRequestSchema],
+      default: [],
     },
   },
   { timestamps: true },

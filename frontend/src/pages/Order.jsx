@@ -23,6 +23,47 @@ import { shopDataContext } from "../context/ShopContext";
 import { Title, Panel } from "../boutique/UI";
 import { money, small } from "../boutique/catalog";
 import { orderService } from "../services/orderService";
+import { afterSalesService } from "../services/afterSalesService";
+import AfterSalesModal from "../components/AfterSalesModal";
+
+const RETURN_STEPS = [
+  "Requested",
+  "Approved",
+  "Pickup Scheduled",
+  "Picked Up",
+  "Received",
+  "Quality Check",
+  "Completed",
+];
+
+const EXCHANGE_STEPS = [
+  "Requested",
+  "Approved",
+  "Pickup Scheduled",
+  "Received",
+  "Quality Check",
+  "Replacement Shipped",
+  "Delivered",
+];
+
+function AfterSalesTimeline({ steps, status }) {
+  if (status === "Rejected" || status === "Cancelled") {
+    return <p className="refundErr">Status: {status}</p>;
+  }
+  const idx = steps.indexOf(status);
+  return (
+    <div className="afterSalesTimeline">
+      {steps.map((s, i) => (
+        <span
+          key={s}
+          className={`asStep ${i < idx ? "done" : i === idx ? "active" : ""}`}
+        >
+          {s}
+        </span>
+      ))}
+    </div>
+  );
+}
 
 const STATUS_STEPS = [
   "Order Placed",
@@ -329,6 +370,11 @@ export default function Order() {
   const [selectedReason, setSelectedReason] = useState(CANCEL_REASONS[0]);
   const [actionReason, setActionReason] = useState("");
   const [actionBusy, setActionBusy] = useState(false);
+  const [afterSalesModal, setAfterSalesModal] = useState(null);
+  const [policy, setPolicy] = useState({
+    returnWindowDays: 7,
+    exchangeWindowDays: 14,
+  });
 
   const { products } = useContext(shopDataContext);
 
@@ -348,6 +394,10 @@ export default function Order() {
 
   useEffect(() => {
     loadOrders();
+    afterSalesService
+      .getPolicy()
+      .then((p) => p && setPolicy(p))
+      .catch(() => {});
   }, []);
 
   const handleTrackOrder = async (orderId) => {
@@ -562,7 +612,21 @@ export default function Order() {
               "Packing",
               "Partially Cancelled",
             ].includes(order.status);
-            const canReturn = order.status === "Delivered";
+            const deliveredTs = Number(
+              order.deliveredAt ||
+                (order.updatedAt ? new Date(order.updatedAt).getTime() : 0) ||
+                order.date ||
+                0,
+            );
+            const daysSinceDelivery = deliveredTs
+              ? (Date.now() - deliveredTs) / (24 * 60 * 60 * 1000)
+              : Infinity;
+            const canReturn =
+              ["Delivered", "Return Requested"].includes(order.status) &&
+              daysSinceDelivery <= policy.returnWindowDays;
+            const canExchange =
+              ["Delivered", "Return Requested"].includes(order.status) &&
+              daysSinceDelivery <= policy.exchangeWindowDays;
             const itemsSubtotal = (order.items || []).reduce(
               (sum, item) =>
                 sum + Number(item.price || 0) * Number(item.quantity || 1),
@@ -795,6 +859,150 @@ export default function Order() {
                         </div>
                       )}
 
+                      {order.returns?.length > 0 && (
+                        <div className="refundHistoryBox">
+                          <h5>Return Requests &amp; Tracking</h5>
+                          {order.returns.map((ret) => (
+                            <div key={ret._id} className="refundCardRow">
+                              <div className="refundCardTop">
+                                <div>
+                                  <strong>
+                                    Return ·{" "}
+                                    {(ret.items || [])
+                                      .map(
+                                        (it) =>
+                                          `${it.name} (${it.size}) ×${it.quantity}`,
+                                      )
+                                      .join(", ")}
+                                  </strong>
+                                  <span>
+                                    {ret.reason}
+                                    {ret.refundAmount > 0
+                                      ? ` · Est. refund ${money(ret.refundAmount)}`
+                                      : ""}
+                                  </span>
+                                </div>
+                                <span
+                                  className={`statusBadge ${
+                                    ret.status === "Completed"
+                                      ? "delivered"
+                                      : ret.status === "Rejected"
+                                        ? "cancelled"
+                                        : "placed"
+                                  }`}
+                                >
+                                  {ret.status}
+                                </span>
+                              </div>
+                              {ret.comments && <p>Note: {ret.comments}</p>}
+                              {ret.rejectionReason && (
+                                <p className="refundErr">
+                                  Rejected: {ret.rejectionReason}
+                                </p>
+                              )}
+                              {ret.images?.length > 0 && (
+                                <div className="evidenceThumbs">
+                                  {ret.images.map((url) => (
+                                    <img
+                                      key={url}
+                                      src={url}
+                                      alt="Return photo"
+                                      className="evidenceStatic"
+                                    />
+                                  ))}
+                                </div>
+                              )}
+                              <AfterSalesTimeline
+                                steps={RETURN_STEPS}
+                                status={ret.status}
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {order.exchanges?.length > 0 && (
+                        <div className="refundHistoryBox">
+                          <h5>Exchange Requests &amp; Tracking</h5>
+                          {order.exchanges.map((ex) => (
+                            <div key={ex._id} className="refundCardRow">
+                              <div className="refundCardTop">
+                                <div>
+                                  <strong>
+                                    {ex.originalItem?.name} (
+                                    {ex.originalItem?.size}) →{" "}
+                                    {ex.replacementItem?.name} (
+                                    {ex.replacementItem?.size})
+                                  </strong>
+                                  <span>
+                                    {ex.reason}
+                                    {ex.priceDifference !== 0
+                                      ? ` · Price diff: ${ex.priceDifference > 0 ? "+" : "-"}${money(Math.abs(ex.priceDifference))}`
+                                      : " · Even exchange"}
+                                  </span>
+                                </div>
+                                <span
+                                  className={`statusBadge ${
+                                    ex.status === "Delivered"
+                                      ? "delivered"
+                                      : ["Rejected", "Cancelled"].includes(
+                                            ex.status,
+                                          )
+                                        ? "cancelled"
+                                        : "transit"
+                                  }`}
+                                >
+                                  {ex.status}
+                                </span>
+                              </div>
+                              {ex.replacementOrderId && (
+                                <p className="refundTx">
+                                  Replacement Order:{" "}
+                                  <code>
+                                    #{ex.replacementOrderId.slice(-8).toUpperCase()}
+                                  </code>
+                                </p>
+                              )}
+                              {ex.status === "Requested" && (
+                                <button
+                                  type="button"
+                                  className="vDangerBtn sm"
+                                  style={{ marginTop: 8 }}
+                                  onClick={async () => {
+                                    try {
+                                      const res =
+                                        await afterSalesService.cancelExchange(
+                                          order._id,
+                                          ex._id,
+                                        );
+                                      setOrders((prev) =>
+                                        prev.map((o) =>
+                                          o._id === res.order._id
+                                            ? res.order
+                                            : o,
+                                        ),
+                                      );
+                                      toast.success("Exchange cancelled");
+                                    } catch (err) {
+                                      toast.error(
+                                        err.response?.data?.message ||
+                                          "Could not cancel exchange",
+                                      );
+                                    }
+                                  }}
+                                >
+                                  Cancel Exchange
+                                </button>
+                              )}
+                              <AfterSalesTimeline
+                                steps={EXCHANGE_STEPS}
+                                status={ex.status}
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
                       {order.cancellations?.length > 0 && (
                         <div className="cancelHistoryBox">
                           <h5>Cancellation History</h5>
@@ -892,12 +1100,23 @@ export default function Order() {
                       <button
                         type="button"
                         className="vOutlineBtn sm"
-                        onClick={() => {
-                          setActionReason("");
-                          setActionModal({ type: "return", order });
-                        }}
+                        onClick={() =>
+                          setAfterSalesModal({ type: "return", order })
+                        }
                       >
-                        <LuRotateCcw /> Return
+                        <LuRotateCcw /> Return Product
+                      </button>
+                    )}
+
+                    {canExchange && (
+                      <button
+                        type="button"
+                        className="vOutlineBtn sm"
+                        onClick={() =>
+                          setAfterSalesModal({ type: "exchange", order })
+                        }
+                      >
+                        <LuRefreshCw /> Exchange Product
                       </button>
                     )}
                   </div>
@@ -906,6 +1125,20 @@ export default function Order() {
             );
           })}
         </motion.div>
+      )}
+
+      {afterSalesModal && (
+        <AfterSalesModal
+          type={afterSalesModal.type}
+          order={afterSalesModal.order}
+          products={products}
+          onClose={() => setAfterSalesModal(null)}
+          onUpdated={(updated) =>
+            setOrders((prev) =>
+              prev.map((o) => (o._id === updated._id ? updated : o)),
+            )
+          }
+        />
       )}
 
       {/* Cancel / Return Modal */}

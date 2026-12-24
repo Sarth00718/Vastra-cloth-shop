@@ -173,7 +173,7 @@ export const verifyRazorpay = asyncHandler(async (req, res) => {
   return sendSuccess(res, { status }, "Payment verified successfully");
 });
 
-async function initiateRazorpayRefund(paymentId, amountRupees, notes = {}) {
+export async function initiateRazorpayRefund(paymentId, amountRupees, notes = {}) {
   const paise = Math.round(Number(amountRupees) * 100);
   if (!paymentId || paise <= 0) return { status: "none" };
   try {
@@ -197,7 +197,7 @@ async function initiateRazorpayRefund(paymentId, amountRupees, notes = {}) {
   }
 }
 
-async function syncRefundAggregates(orderId) {
+export async function syncRefundAggregates(orderId) {
   const order = await Order.findById(orderId).lean();
   if (!order) return null;
   const { refundedAmount, refundStatus } = computeAggregateRefundState(
@@ -385,9 +385,9 @@ export const paymentWebhook = asyncHandler(async (req, res) => {
               : {}),
             ...(nextStatus === "failed"
               ? {
-                  "refunds.$.failureReason":
-                    rfnd.error_description || "Razorpay refund failed",
-                }
+                "refunds.$.failureReason":
+                  rfnd.error_description || "Razorpay refund failed",
+              }
               : {}),
           },
         },
@@ -492,16 +492,16 @@ export const cancelOrder = asyncHandler(async (req, res) => {
   const refundEntry =
     refundAmount > 0
       ? {
-          source: "cancellation",
-          method: order.paymentMethod === "COD" ? "COD" : "Razorpay",
-          type: plan.isFull ? "full" : "partial",
-          amount: refundAmount,
-          status: "pending",
-          reason,
-          items: plan.cancelledLines,
-          initiatedBy: "customer",
-          initiatedAt: now,
-        }
+        source: "cancellation",
+        method: order.paymentMethod === "COD" ? "COD" : "Razorpay",
+        type: plan.isFull ? "full" : "partial",
+        amount: refundAmount,
+        status: "pending",
+        reason,
+        items: plan.cancelledLines,
+        initiatedBy: "customer",
+        initiatedAt: now,
+      }
       : null;
 
   let updatedOrder;
@@ -703,9 +703,14 @@ export const updateStatus = asyncHandler(async (req, res) => {
     return sendError(res, "Cancelled orders cannot be reopened", 400);
   }
 
+  const updateSet = { status };
+  if (status === "Delivered" && !existing.deliveredAt) {
+    updateSet.deliveredAt = Date.now();
+  }
+
   const order = await Order.findOneAndUpdate(
     { _id: orderId, $or: [{ payment: true }, { paymentMethod: "COD" }] },
-    { status },
+    { $set: updateSet },
     { new: true },
   );
   if (!order) return sendError(res, "Order not found", 404);

@@ -22,11 +22,11 @@ const FILTER_TABS = [
 ];
 
 const REFUND_BADGE = {
-  processed: "text-green-400 bg-green-500/10 border-green-500/30",
-  partial: "text-amber-300 bg-amber-500/10 border-amber-500/30",
-  pending: "text-yellow-400 bg-yellow-500/10 border-yellow-500/30",
+  processed: "text-emerald-400 bg-emerald-500/10 border-emerald-500/30",
+  partial: "text-cyan-300 bg-cyan-500/10 border-cyan-500/30",
+  pending: "text-blue-400 bg-blue-500/10 border-blue-500/30",
   failed: "text-red-400 bg-red-500/10 border-red-500/30",
-  none: "text-slate-400 bg-slate-800 border-slate-700",
+  none: "text-slate-400 bg-slate-800/80 border-slate-700/80",
 };
 
 export default function Refunds() {
@@ -174,7 +174,7 @@ export default function Refunds() {
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
             Refund{" "}
-            <span className="bg-gradient-to-r from-amber-300 to-rose-400 bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-blue-400 to-cyan-300 bg-clip-text text-transparent">
               Management
             </span>
           </h1>
@@ -186,7 +186,7 @@ export default function Refunds() {
         <button
           type="button"
           onClick={loadRefunds}
-          className="flex items-center gap-2 px-4 py-2 bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 rounded-xl text-xs sm:text-sm font-semibold border border-slate-700/80 cursor-pointer self-start sm:self-auto"
+          className="flex items-center gap-2 px-4 py-2 bg-slate-800/80 hover:bg-slate-700/80 text-slate-300 hover:text-white rounded-xl text-xs sm:text-sm font-semibold transition-all border border-slate-700/80 cursor-pointer self-start sm:self-auto shadow-sm"
         >
           <LuRefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
           Refresh
@@ -195,29 +195,49 @@ export default function Refunds() {
 
       {/* Summary Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <div className="bg-slate-900/70 border border-slate-800 rounded-2xl p-4">
-          <p className="text-xs text-slate-400">Confirmed Refunded</p>
-          <p className="text-xl font-bold text-green-400 mt-1">
-            ₹{stats.totalConfirmed.toLocaleString("en-IN")}
-          </p>
+        <div className="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5 shadow-lg shadow-black/20 flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-medium text-slate-400">Confirmed Refunded</p>
+            <p className="text-2xl font-bold text-white mt-1">
+              ₹{stats.totalConfirmed.toLocaleString("en-IN")}
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 shrink-0">
+            <LuCircleCheck className="w-5 h-5" />
+          </div>
         </div>
-        <div className="bg-slate-900/70 border border-slate-800 rounded-2xl p-4">
-          <p className="text-xs text-slate-400">Pending Refunds</p>
-          <p className="text-xl font-bold text-yellow-400 mt-1">
-            {stats.pendingCount}
-          </p>
+        <div className="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5 shadow-lg shadow-black/20 flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-medium text-slate-400">Pending Refunds</p>
+            <p className="text-2xl font-bold text-white mt-1">
+              {stats.pendingCount}
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 shrink-0">
+            <LuClock className="w-5 h-5" />
+          </div>
         </div>
-        <div className="bg-slate-900/70 border border-slate-800 rounded-2xl p-4">
-          <p className="text-xs text-slate-400">Failed Refunds</p>
-          <p className="text-xl font-bold text-red-400 mt-1">
-            {stats.failedCount}
-          </p>
+        <div className="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5 shadow-lg shadow-black/20 flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-medium text-slate-400">Failed Refunds</p>
+            <p className="text-2xl font-bold text-white mt-1">
+              {stats.failedCount}
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-400 shrink-0">
+            <LuCircleAlert className="w-5 h-5" />
+          </div>
         </div>
-        <div className="bg-slate-900/70 border border-slate-800 rounded-2xl p-4">
-          <p className="text-xs text-slate-400">Return Inspections</p>
-          <p className="text-xl font-bold text-amber-300 mt-1">
-            {stats.inspectionCount}
-          </p>
+        <div className="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5 shadow-lg shadow-black/20 flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-medium text-slate-400">Return Inspections</p>
+            <p className="text-2xl font-bold text-white mt-1">
+              {stats.inspectionCount}
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400 shrink-0">
+            <LuShieldCheck className="w-5 h-5" />
+          </div>
         </div>
       </div>
 
@@ -302,9 +322,9 @@ export default function Refunds() {
 
               {/* Pending Return Inspection */}
               {order.status === "Return Requested" && (
-                <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="bg-blue-500/10 border border-blue-500/30 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
                   <div className="text-xs space-y-1">
-                    <p className="text-amber-300 font-semibold flex items-center gap-1.5">
+                    <p className="text-blue-300 font-semibold flex items-center gap-1.5">
                       <LuShieldCheck className="w-4 h-4" /> Return Inspection
                       Pending
                     </p>
@@ -443,7 +463,7 @@ export default function Refunds() {
                             type="button"
                             disabled={busyKey === `retry-${rf._id}`}
                             onClick={() => handleRetry(order._id, rf._id)}
-                            className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                            className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
                           >
                             Retry Refund
                           </button>
