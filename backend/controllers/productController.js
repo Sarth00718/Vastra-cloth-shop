@@ -36,12 +36,12 @@ export const addProduct = asyncHandler(async (req, res) => {
     ? sizes
     : typeof sizes === "string"
       ? (() => {
-          try {
-            return JSON.parse(sizes);
-          } catch {
-            return sizes.split(",").map((s) => s.trim());
-          }
-        })()
+        try {
+          return JSON.parse(sizes);
+        } catch {
+          return sizes.split(",").map((s) => s.trim());
+        }
+      })()
       : [];
 
   const product = await Product.create({
@@ -202,12 +202,12 @@ export const updateProduct = asyncHandler(async (req, res) => {
       ? sizes
       : typeof sizes === "string"
         ? (() => {
-            try {
-              return JSON.parse(sizes);
-            } catch {
-              return sizes.split(",").map((s) => s.trim());
-            }
-          })()
+          try {
+            return JSON.parse(sizes);
+          } catch {
+            return sizes.split(",").map((s) => s.trim());
+          }
+        })()
         : [];
   }
   if (bestseller !== undefined)

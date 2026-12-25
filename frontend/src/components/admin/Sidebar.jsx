@@ -1,65 +1,108 @@
-import { useNavigate, useLocation } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import { LuLayoutDashboard, LuCirclePlus, LuPackage, LuShoppingBag, LuGlobe, LuRotateCcw, LuArrowLeftRight } from 'react-icons/lu';
+import { useNavigate, useLocation } from "react-router-dom";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  LuLayoutDashboard,
+  LuCirclePlus,
+  LuPackage,
+  LuShoppingBag,
+  LuGlobe,
+  LuRotateCcw,
+  LuArrowLeftRight,
+  LuArrowUpRight,
+} from "react-icons/lu";
 
-const NAV_ITEMS = [
-  { label: 'Dashboard', icon: LuLayoutDashboard, path: '/admin' },
-  { label: 'Storefront', icon: LuGlobe, path: '/admin/storefront' },
-  { label: 'Add Product', icon: LuCirclePlus, path: '/admin/add' },
-  { label: 'Products', icon: LuPackage, path: '/admin/lists' },
-  { label: 'Orders', icon: LuShoppingBag, path: '/admin/orders' },
-  { label: 'Returns & Exchanges', icon: LuArrowLeftRight, path: '/admin/aftersales' },
-  { label: 'Refunds', icon: LuRotateCcw, path: '/admin/refunds' },
+const NAV_GROUPS = [
+  {
+    title: "Overview",
+    items: [
+      { label: "Dashboard", icon: LuLayoutDashboard, path: "/admin" },
+      { label: "Storefront", icon: LuGlobe, path: "/admin/storefront" },
+    ],
+  },
+  {
+    title: "Catalog",
+    items: [
+      { label: "Add Product", icon: LuCirclePlus, path: "/admin/add" },
+      { label: "Products", icon: LuPackage, path: "/admin/lists" },
+    ],
+  },
+  {
+    title: "Operations",
+    items: [
+      { label: "Orders", icon: LuShoppingBag, path: "/admin/orders" },
+      {
+        label: "Returns & Exchanges",
+        icon: LuArrowLeftRight,
+        path: "/admin/aftersales",
+      },
+      { label: "Refunds", icon: LuRotateCcw, path: "/admin/refunds" },
+    ],
+  },
 ];
 
 function SidebarContent({ pathname, onNavigate }) {
   return (
     <div className="flex flex-col h-full justify-between">
-      {/* Decorative gradient border */}
-      <div className="absolute top-0 right-0 bottom-0 w-[1px] bg-gradient-to-b from-transparent via-blue-500/20 to-transparent pointer-events-none" />
-
-      {/* Nav items list */}
-      <nav className="flex flex-col gap-1.5 px-3 pt-6 flex-1">
-        <p className="px-3 text-[11px] font-bold uppercase tracking-widest text-slate-500 mb-2">
-          Admin Menu
-        </p>
-        {NAV_ITEMS.map(({ label, icon: Icon, path }) => {
-          const isActive = pathname === path;
-          return (
-            <motion.button
-              key={path}
-              whileHover={{ x: 3 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={() => onNavigate(path)}
-              className={`relative flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-semibold transition-all group w-full text-left cursor-pointer ${
-                isActive
-                  ? 'bg-blue-600/15 text-blue-300 border border-blue-500/30 shadow-sm shadow-blue-500/10'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-              }`}
-            >
-              {/* Active vertical bar indicator */}
-              {isActive && (
-                <div className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-6 bg-gradient-to-b from-blue-500 to-purple-600 rounded-r-full" />
-              )}
-              <Icon className={`w-5 h-5 shrink-0 ${isActive ? 'text-blue-400' : 'group-hover:text-blue-400 transition-colors'}`} />
-              <span>{label}</span>
-              {isActive && <div className="ml-auto w-1.5 h-1.5 rounded-full bg-blue-400 shadow-sm shadow-blue-400/80" />}
-            </motion.button>
-          );
-        })}
+      <nav className="flex flex-col gap-5 px-3.5 pt-6 flex-1 overflow-y-auto">
+        {NAV_GROUPS.map((group) => (
+          <div key={group.title} className="space-y-1">
+            <p className="px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500 mb-2">
+              {group.title}
+            </p>
+            {group.items.map(({ label, icon: Icon, path }) => {
+              const isActive = pathname === path;
+              return (
+                <button
+                  key={path}
+                  type="button"
+                  onClick={() => onNavigate(path)}
+                  className={`relative flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13px] font-medium transition-colors group w-full text-left cursor-pointer ${
+                    isActive
+                      ? "text-white"
+                      : "text-slate-400 hover:text-slate-100 hover:bg-white/[0.04]"
+                  }`}
+                >
+                  {isActive && (
+                    <motion.div
+                      layoutId="admin-active-nav"
+                      transition={{
+                        type: "spring",
+                        stiffness: 380,
+                        damping: 32,
+                      }}
+                      className="absolute inset-0 rounded-xl bg-gradient-to-r from-blue-600/25 via-blue-500/15 to-cyan-500/10 border border-blue-400/30 shadow-sm shadow-blue-500/10"
+                    />
+                  )}
+                  <Icon
+                    className={`relative z-10 w-[18px] h-[18px] shrink-0 transition-colors ${
+                      isActive
+                        ? "text-blue-400"
+                        : "text-slate-500 group-hover:text-blue-400"
+                    }`}
+                  />
+                  <span className="relative z-10 truncate">{label}</span>
+                  {isActive && (
+                    <span className="relative z-10 ml-auto w-1.5 h-1.5 rounded-full bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.8)]" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        ))}
       </nav>
 
-      {/* Back to Live Storefront footer button */}
-      <div className="p-3 border-t border-slate-800/60 mt-auto">
-        <motion.button
-          whileHover={{ x: 3 }}
-          whileTap={{ scale: 0.98 }}
-          onClick={() => onNavigate('/')}
-          className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-400 hover:text-white hover:bg-slate-800/60 transition-all group w-full text-left cursor-pointer"
+      <div className="p-3.5 border-t border-white/[0.06]">
+        <button
+          type="button"
+          onClick={() => onNavigate("/")}
+          className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-[13px] font-medium text-slate-300 hover:text-white bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.06] transition-all w-full cursor-pointer group"
         >
-          <LuGlobe className="w-5 h-5 shrink-0 text-blue-400/80 group-hover:text-blue-400 transition-colors" />
-          <span>Back to Website</span>
-        </motion.button>
+          <span className="flex items-center gap-2.5">
+            <LuGlobe className="w-4 h-4 text-cyan-400" />
+            Live Storefront
+          </span>
+          <LuArrowUpRight className="w-4 h-4 text-slate-500 group-hover:text-cyan-400 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
+        </button>
       </div>
     </div>
   );
@@ -76,34 +119,28 @@ function Sidebar({ isOpen = false, onClose }) {
 
   return (
     <>
-      {/* Desktop Fixed Sidebar */}
-      <aside className="hidden md:flex w-[240px] fixed top-0 left-0 bottom-0 bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 border-r border-slate-800/60 z-20 pt-[64px] flex-col">
+      <aside className="hidden md:flex w-[252px] fixed top-0 left-0 bottom-0 bg-[#080d1a]/90 backdrop-blur-xl border-r border-white/[0.06] z-20 pt-[64px] flex-col">
         <SidebarContent pathname={pathname} onNavigate={handleNavigate} />
       </aside>
 
-      {/* Mobile Drawer and Backdrop */}
       <AnimatePresence>
         {isOpen && (
           <>
-            {/* Backdrop */}
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
               onClick={onClose}
               className="fixed inset-0 bg-black/70 backdrop-blur-sm z-40 md:hidden"
             />
-
-            {/* Mobile Slide-in Drawer */}
             <motion.aside
-              initial={{ x: -260 }}
+              initial={{ x: "-100%" }}
               animate={{ x: 0 }}
-              exit={{ x: -260 }}
-              transition={{ type: 'spring', damping: 25, stiffness: 250 }}
-              className="fixed inset-y-0 left-0 w-[260px] bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 border-r border-slate-800/80 z-50 pt-[64px] flex flex-col shadow-2xl md:hidden"
+              exit={{ x: "-100%" }}
+              transition={{ type: "spring", damping: 28, stiffness: 280 }}
+              className="fixed top-0 left-0 bottom-0 w-[264px] bg-[#080d1a] border-r border-white/[0.08] z-50 pt-[64px] flex flex-col md:hidden"
             >
-              <SidebarContent pathname={pathname} onNavigate={handleNavigate} onClose={onClose} />
+              <SidebarContent pathname={pathname} onNavigate={handleNavigate} />
             </motion.aside>
           </>
         )}

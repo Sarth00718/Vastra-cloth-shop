@@ -121,8 +121,8 @@ function Poster({ p, index, open }) {
 }
 function Gallery({ kind, items }) {
   const [index, set] = useState(
-      items.length > 5 ? { posters: 5, rail: 4, reels: 3 }[kind] || 0 : 0,
-    ),
+    items.length > 5 ? { posters: 5, rail: 4, reels: 3 }[kind] || 0 : 0,
+  ),
     [active, focus] = useState(null),
     [modal, open] = useState(false);
   const n = items.length,
@@ -603,8 +603,8 @@ export default function Showroom({ items, content }) {
             ),
           };
         if (kind === "wedding") {
-          const roleItems=role=>columns[content.categories.findIndex(c=>c.weddingRole===role)]||[]
- const groom=roleItems("Groom"),bride=roleItems("Bride")
+          const roleItems = role => columns[content.categories.findIndex(c => c.weddingRole === role)] || []
+          const groom = roleItems("Groom"), bride = roleItems("Bride")
           const ceremony = weave([...columns].reverse());
           if (groom.length > 1)
             ceremony.push(...ceremony.splice(ceremony.indexOf(groom[1]), 1));

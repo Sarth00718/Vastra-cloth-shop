@@ -1,7 +1,7 @@
 import { useContext, useState, useRef, useEffect } from "react";
 import logo from "../../assets/admin/vogo.png";
 import { userDataContext } from "../../context/UserContext";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import api from "../../services/api";
 import toast from "react-hot-toast";
 import { motion, AnimatePresence } from "framer-motion";
@@ -50,6 +50,17 @@ function Nav({ onToggleSidebar, isSidebarOpen }) {
   const [showProfile, setShowProfile] = useState(false);
   const profileRef = useRef(null);
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const sectionLabels = {
+    "/admin": "Dashboard",
+    "/admin/storefront": "Storefront Studio",
+    "/admin/add": "Add Product",
+    "/admin/lists": "Products",
+    "/admin/orders": "Orders",
+    "/admin/aftersales": "Returns & Exchanges",
+    "/admin/refunds": "Refunds",
+  };
+  const currentSection = sectionLabels[pathname] || "Console";
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -121,6 +132,10 @@ function Nav({ onToggleSidebar, isSidebarOpen }) {
               </span>
               <span className="hidden sm:inline-block text-[10px] font-semibold uppercase tracking-wider text-blue-400 bg-blue-500/10 border border-blue-500/30 px-2 py-0.5 rounded-full">
                 Admin
+              </span>
+              <span className="hidden lg:inline-flex items-center gap-1.5 text-xs text-slate-400 pl-3 ml-1 border-l border-white/10">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.9)]" />
+                {currentSection}
               </span>
             </div>
           </motion.div>

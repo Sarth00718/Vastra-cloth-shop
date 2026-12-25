@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import AdminLayout from '../../components/admin/AdminLayout';
-import {readEditor} from "../../services/storefront";
+import { readEditor } from "../../services/storefront";
 import toast from 'react-hot-toast';
 import { motion } from 'framer-motion';
 import { LuCloudUpload, LuX, LuPlus } from 'react-icons/lu';
@@ -9,7 +9,7 @@ import adminApi from '../../services/admin/adminApi';
 const SIZES = ['Free size', 'XS', 'S', 'M', 'L', 'XL', 'XXL'];
 const INITIAL_STATE = {
   name: '', description: '', category: '',
-  stock:0,color:'',care:'',fabric:'',occasion:'',subCategory: '', price: '', bestseller: false,
+  stock: 0, color: '', care: '', fabric: '', occasion: '', subCategory: '', price: '', bestseller: false,
 };
 
 function ImageSlot({ index, image, onSet, onClear }) {
@@ -21,9 +21,8 @@ function ImageSlot({ index, image, onSet, onClear }) {
 
   return (
     <div
-      className={`relative w-24 h-24 rounded-xl border-2 border-dashed transition-all ${
-        image ? 'border-blue-500/60 bg-blue-500/5' : 'border-slate-700 hover:border-slate-500 bg-slate-800/50'
-      }`}
+      className={`relative w-24 h-24 rounded-xl border-2 border-dashed transition-all ${image ? 'border-blue-500/60 bg-blue-500/5' : 'border-slate-700 hover:border-slate-500 bg-slate-800/50'
+        }`}
       onDragOver={e => e.preventDefault()}
       onDrop={handleDrop}
     >
@@ -50,9 +49,9 @@ function ImageSlot({ index, image, onSet, onClear }) {
 }
 
 function Add() {
- const [options,load]=useState([])
- useEffect(()=>{readEditor().then(result=>load(result.options)).catch(()=>toast.error("Catalogue suggestions unavailable"))},[])
- const [images, setImages] = useState([null, null, null, null]);
+  const [options, load] = useState([])
+  useEffect(() => { readEditor().then(result => load(result.options)).catch(() => toast.error("Catalogue suggestions unavailable")) }, [])
+  const [images, setImages] = useState([null, null, null, null]);
   const [form, setForm] = useState(INITIAL_STATE);
   const [sizes, setSizes] = useState([]);
   const [submitting, setSubmitting] = useState(false);
@@ -84,7 +83,7 @@ function Add() {
     try {
       const formData = new FormData();
       images.forEach((img, i) => { if (img) formData.append(`image${i + 1}`, img); });
-      for(const field of ['stock','color','care','fabric','occasion']) formData.append(field,form[field]);
+      for (const field of ['stock', 'color', 'care', 'fabric', 'occasion']) formData.append(field, form[field]);
       formData.append('name', form.name);
       formData.append('description', form.description);
       formData.append('category', form.category);
@@ -159,16 +158,16 @@ function Add() {
           />
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">{['stock','color','care','fabric','occasion'].map(field=><label key={field} className="capitalize">{field}
-            <input name={field} type={field==='stock'?'number':'text'} min="0" value={form[field]} onChange={handleChange} className="block w-full p-3 bg-slate-800 rounded-lg"/></label>)}</div>
+        <div className="grid gap-4 sm:grid-cols-2">{['stock', 'color', 'care', 'fabric', 'occasion'].map(field => <label key={field} className="capitalize">{field}
+          <input name={field} type={field === 'stock' ? 'number' : 'text'} min="0" value={form[field]} onChange={handleChange} className="block w-full p-3 bg-slate-800 rounded-lg" /></label>)}</div>
         <div className="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5 sm:p-6 shadow-lg shadow-black/20 grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label className="text-sm font-semibold text-slate-200 block mb-2">Category *</label>
-<input name="category" list="categoryList" required value={form.category} onChange={handleChange} className="w-full bg-slate-800 rounded-xl p-3" /><datalist id="categoryList">{[...new Set(options.map(o=>o.category))].map(v=><option key={v} value={v}/>)}</datalist>
+            <input name="category" list="categoryList" required value={form.category} onChange={handleChange} className="w-full bg-slate-800 rounded-xl p-3" /><datalist id="categoryList">{[...new Set(options.map(o => o.category))].map(v => <option key={v} value={v} />)}</datalist>
           </div>
           <div>
             <label className="text-sm font-semibold text-slate-200 block mb-2">Sub-Category *</label>
-<input name="subCategory" list="subCategoryList" required value={form.subCategory} onChange={handleChange} className="w-full bg-slate-800 rounded-xl p-3" /><datalist id="subCategoryList">{[...new Set(options.map(o=>o.subCategory))].map(v=><option key={v} value={v}/>)}</datalist>
+            <input name="subCategory" list="subCategoryList" required value={form.subCategory} onChange={handleChange} className="w-full bg-slate-800 rounded-xl p-3" /><datalist id="subCategoryList">{[...new Set(options.map(o => o.subCategory))].map(v => <option key={v} value={v} />)}</datalist>
           </div>
           <div>
             <label className="text-sm font-semibold text-slate-200 block mb-2">Price (₹) *</label>
@@ -193,11 +192,10 @@ function Add() {
                 key={s}
                 type="button"
                 onClick={() => toggleSize(s)}
-                className={`min-w-[52px] px-4 py-2 rounded-xl border-2 text-sm font-semibold transition-all cursor-pointer ${
-                  sizes.includes(s)
-                    ? 'border-blue-500 bg-blue-500/20 text-blue-300 shadow-md shadow-blue-500/20'
-                    : 'border-slate-700 bg-slate-800/60 text-slate-400 hover:border-slate-600 hover:text-white'
-                }`}
+                className={`min-w-[52px] px-4 py-2 rounded-xl border-2 text-sm font-semibold transition-all cursor-pointer ${sizes.includes(s)
+                  ? 'border-blue-500 bg-blue-500/20 text-blue-300 shadow-md shadow-blue-500/20'
+                  : 'border-slate-700 bg-slate-800/60 text-slate-400 hover:border-slate-600 hover:text-white'
+                  }`}
               >
                 {s}
               </button>

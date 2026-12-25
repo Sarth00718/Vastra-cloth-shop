@@ -29,7 +29,7 @@ const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 // ─── ADMIN LAZY ROUTES ────────────────────────────────────────────────────────
-const StoreEditor = lazy(()=>import("./pages/admin/StoreEditor"));
+const StoreEditor = lazy(() => import("./pages/admin/StoreEditor"));
 const AdminHome = lazy(() => import("./pages/admin/Home"));
 const AdminAdd = lazy(() => import("./pages/admin/Add"));
 const AdminLists = lazy(() => import("./pages/admin/Lists"));
@@ -178,7 +178,7 @@ function App() {
             <Route path="/wishlist" element={<Wishlist />} />
 
             {/* Admin Protected routes */}
-<Route path="/admin/storefront" element={<AdminProtectedRoute><StoreEditor/></AdminProtectedRoute>}/>
+            <Route path="/admin/storefront" element={<AdminProtectedRoute><StoreEditor /></AdminProtectedRoute>} />
             <Route
               path="/admin"
               element={

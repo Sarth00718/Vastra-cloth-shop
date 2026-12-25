@@ -1,12 +1,6 @@
-import { useState, useRef, useEffect } from "react";
+import { lazy, Suspense, useState, useRef, useEffect } from "react";
 import { Link } from "react-router-dom";
-import {
-  LuArrowUpRight,
-  LuArrowLeft,
-  LuArrowRight,
-  LuPause,
-  LuPlay,
-} from "react-icons/lu";
+import { LuArrowUpRight } from "react-icons/lu";
 import {
   AnimatePresence,
   motion,
@@ -14,6 +8,8 @@ import {
   useInView,
 } from "framer-motion";
 import { small, fullPhoto } from "./catalog";
+
+const SilkCurtains = lazy(() => import("../components/SilkCurtains"));
 
 export function Media({ src, alt, play, priority = false }) {
   const video = useRef();
@@ -46,11 +42,11 @@ export function Media({ src, alt, play, priority = false }) {
 }
 function Hero({ stories }) {
   const [i, set] = useState(0),
-    [paused, pause] = useState(false),
     ref = useRef(),
     start = useRef();
   const visible = useInView(ref),
     reduce = useReducedMotion();
+  const [showCurtains, setShowCurtains] = useState(true);
   const {
     label,
     heading,
@@ -70,10 +66,10 @@ function Hero({ stories }) {
   ].filter(([title, to]) => title && to);
   const n = stories.length;
   useEffect(() => {
-    if (n < 2 || paused || reduce || !visible) return;
+    if (n < 2 || reduce || !visible) return;
     const timer = setTimeout(() => set((i + 1) % n), 8000);
     return () => clearTimeout(timer);
-  }, [paused, i, visible, reduce, n]);
+  }, [i, visible, reduce, n]);
   function parallax(e) {
     if (reduce || e.pointerType !== "mouse") return;
     const hero = e.currentTarget;
@@ -86,7 +82,7 @@ function Hero({ stories }) {
     <section
       onPointerMove={parallax}
       ref={ref}
-      className={"cinema " + layout + (paused || !visible ? " stopped" : "")}
+      className={"cinema " + layout + (!visible ? " stopped" : "")}
       aria-label="Campaigns"
       onTouchStart={(e) => (start.current = e.touches[0].clientX)}
       onTouchEnd={(e) => {
@@ -94,6 +90,11 @@ function Hero({ stories }) {
         if (Math.abs(dx) > 60) set((i + (dx < 0 ? 1 : n - 1)) % n);
       }}
     >
+      {showCurtains && !reduce && (
+        <Suspense fallback={null}>
+          <SilkCurtains onComplete={() => setShowCurtains(false)} />
+        </Suspense>
+      )}
       <AnimatePresence initial={false}>
         <motion.div
           key={i}
@@ -112,7 +113,7 @@ function Hero({ stories }) {
           <Media
             src={media}
             alt={label}
-            play={!paused && visible && !reduce}
+            play={visible && !reduce}
             priority
           />
         </motion.div>
@@ -151,37 +152,16 @@ function Hero({ stories }) {
         </div>
       </div>
       {n > 1 && (
-        <>
-          <div className="steps">
-            {stories.map((s, j) => (
-              <button
-                key={j}
-                aria-label={s.label}
-                aria-pressed={j === i}
-                onClick={() => set(j)}
-              />
-            ))}
-          </div>
-          <div className="arrows">
+        <div className="steps">
+          {stories.map((s, j) => (
             <button
-              aria-label="Previous campaign"
-              onClick={() => set((i + n - 1) % n)}
-            >
-              <LuArrowLeft />
-            </button>
-            {!reduce && (
-              <button
-                aria-label={paused ? "Resume" : "Pause"}
-                onClick={() => pause(!paused)}
-              >
-                {paused ? <LuPlay /> : <LuPause />}
-              </button>
-            )}
-            <button aria-label="Next campaign" onClick={() => set((i + 1) % n)}>
-              <LuArrowRight />
-            </button>
-          </div>
-        </>
+              key={j}
+              aria-label={s.label}
+              aria-pressed={j === i}
+              onClick={() => set(j)}
+            />
+          ))}
+        </div>
       )}
     </section>
   );
