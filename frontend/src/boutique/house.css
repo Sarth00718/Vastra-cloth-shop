@@ -1,6 +1,7 @@
 @import "./navigation.css";
 @import "./checkout.css";
 @import "./story.css";
+@import "./lookbook.css";
 
 :root {
   --wine: #850d24;
@@ -110,11 +111,11 @@ dialog:has(.stack) {
   pointer-events: auto;
   transition: opacity 0.45s ease;
 }
+
 .silkCurtainsFallback,
 .silkCurtainsOverlay.initializing {
   background:
-    linear-gradient(
-      90deg,
+    linear-gradient(90deg,
       #370510 0%,
       #6b0e21 16%,
       #831329 30%,
@@ -127,13 +128,14 @@ dialog:has(.stack) {
       #630d1e 55%,
       #831329 70%,
       #6b0e21 84%,
-      #370510 100%
-    );
+      #370510 100%);
 }
+
 .silkCurtainsOverlay.fading {
   opacity: 0;
   pointer-events: none;
 }
+
 .silkCurtainsBrand {
   position: absolute;
   inset: 0;
@@ -144,6 +146,7 @@ dialog:has(.stack) {
   z-index: 2;
   transition: opacity 0.45s ease;
 }
+
 .silkCurtainsBrand span {
   font: 500 clamp(2.4rem, 6vw, 4.4rem)/1 var(--serif);
   letter-spacing: 0.28em;
@@ -151,10 +154,12 @@ dialog:has(.stack) {
   color: #f4d89b;
   text-shadow: 0 4px 28px rgba(24, 3, 8, 0.75);
 }
+
 .silkCurtainsOverlay.opening .silkCurtainsBrand,
 .silkCurtainsOverlay.fading .silkCurtainsBrand {
   opacity: 0;
 }
+
 .silkSkipBtn {
   position: absolute;
   right: max(4%, 20px);
@@ -173,11 +178,13 @@ dialog:has(.stack) {
   cursor: pointer;
   transition: 0.2s;
 }
+
 .silkSkipBtn:hover {
   background: var(--wine);
   border-color: var(--gold);
   color: white;
 }
+
 .cinema:has(+ .ticker) {
   height: max(590px, calc(100svh - 48px));
 }

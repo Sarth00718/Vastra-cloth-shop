@@ -13,7 +13,12 @@ export default function Details() {
   const p = products.find((x) => x._id === productId);
   useEffect(() => {
     if (p) {
-      document.title = p.name + " | Vastra";
+      const formattedName = String(p.name || "")
+        .trim()
+        .replace(/\b\w/g, (ch) => ch.toUpperCase());
+      document.title = formattedName
+        ? `${formattedName} | Vastra`
+        : "Vastra · Indian Traditional Wear";
       addToRecentlyViewed(p._id);
     }
     return () => {

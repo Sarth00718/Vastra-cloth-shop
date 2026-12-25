@@ -25,6 +25,7 @@ const Order = lazy(() => import("./pages/Order"));
 const Profile = lazy(() => import("./pages/Profile"));
 const Wishlist = lazy(() => import("./pages/Wishlist"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
+const Catalogue = lazy(() => import("./pages/Catalogue"));
 
 const NotFound = lazy(() => import("./pages/NotFound"));
 
@@ -148,6 +149,7 @@ function App() {
               element={<ProductDetails />}
             />
             <Route path="/cart" element={<Cart />} />
+            <Route path="/catalogue" element={<Catalogue />} />
             <Route path="/privacy-policy" element={<PrivacyPolicy />} />
 
             {/* User Protected routes (checkout, order history, wishlist) */}
