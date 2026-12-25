@@ -91,7 +91,15 @@ function Hero({ stories }) {
       }}
     >
       {showCurtains && !reduce && (
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={
+            <div className="silkCurtainsOverlay silkCurtainsFallback" aria-hidden="true">
+              <div className="silkCurtainsBrand">
+                <span>VASTRA</span>
+              </div>
+            </div>
+          }
+        >
           <SilkCurtains onComplete={() => setShowCurtains(false)} />
         </Suspense>
       )}

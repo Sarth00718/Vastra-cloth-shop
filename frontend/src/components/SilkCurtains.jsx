@@ -143,7 +143,7 @@ function CurtainPanel({ side, progressRef, pointerRef, isMobile }) {
     const open = progressRef.current;
     const ease = 1 - Math.pow(1 - open, 3);
 
-    const halfW = viewport.width * 0.54;
+    const halfW = viewport.width * 0.56;
     const fullH = viewport.height * 1.06;
 
     const pos = mesh.geometry.attributes.position;
@@ -194,9 +194,9 @@ function CurtainPanel({ side, progressRef, pointerRef, isMobile }) {
     pos.needsUpdate = true;
     mesh.geometry.computeVertexNormals();
 
-    // Slide each curtain cleanly off its side edge
-    const closedCenter = dir * (viewport.width * 0.255);
-    const openOffset = dir * (viewport.width * 0.58 * ease);
+    // Slide each curtain cleanly off its side edge (tight overlap when closed)
+    const closedCenter = dir * (viewport.width * 0.245);
+    const openOffset = dir * (viewport.width * 0.6 * ease);
     mesh.position.x = closedCenter + openOffset;
   });
 
@@ -213,16 +213,23 @@ function CurtainPanel({ side, progressRef, pointerRef, isMobile }) {
   );
 }
 
-function CurtainScene({ skipRef, onDone, isMobile }) {
+function CurtainScene({ skipRef, onReady, onOpening, onDone, isMobile }) {
   const progressRef = useRef(0);
   const pointerRef = useRef({ x: 0, y: 0 });
   const lightRef = useRef(null);
-  const startTimeRef = useRef(null);
+  const elapsedRef = useRef(0);
+  const readyRef = useRef(false);
+  const openingRef = useRef(false);
   const finishedRef = useRef(false);
 
-  useFrame(({ clock, pointer }) => {
-    const t = clock.getElapsedTime();
-    if (startTimeRef.current === null) startTimeRef.current = t;
+  useFrame(({ pointer }, delta) => {
+    if (!readyRef.current) {
+      readyRef.current = true;
+      onReady?.();
+    }
+
+    // Clamp frame delta so shader compile or tab lag never jumps the curtains open
+    elapsedRef.current += Math.min(delta, 0.05);
 
     pointerRef.current.x += (pointer.x - pointerRef.current.x) * 0.08;
     pointerRef.current.y += (pointer.y - pointerRef.current.y) * 0.08;
@@ -235,8 +242,14 @@ function CurtainScene({ skipRef, onDone, isMobile }) {
     if (skipRef.current) {
       progressRef.current = Math.min(1, progressRef.current + 0.14);
     } else {
-      const elapsed = Math.max(0, t - startTimeRef.current - 0.25);
-      progressRef.current = Math.min(1, elapsed / 2.2);
+      // Hold fully closed briefly after logo splash, then smoothly part open
+      const openElapsed = Math.max(0, elapsedRef.current - 0.55);
+      progressRef.current = Math.min(1, openElapsed / 2.4);
+    }
+
+    if (progressRef.current > 0.04 && !openingRef.current) {
+      openingRef.current = true;
+      onOpening?.();
     }
 
     if (progressRef.current >= 1 && !finishedRef.current) {
@@ -282,6 +295,8 @@ function CurtainScene({ skipRef, onDone, isMobile }) {
 }
 
 export default function SilkCurtains({ onComplete }) {
+  const [ready, setReady] = useState(false);
+  const [opening, setOpening] = useState(false);
   const [fading, setFading] = useState(false);
   const [gone, setGone] = useState(false);
   const [webglError, setWebglError] = useState(false);
@@ -322,7 +337,7 @@ export default function SilkCurtains({ onComplete }) {
 
   return (
     <div
-      className={`silkCurtainsOverlay ${fading ? "fading" : ""}`}
+      className={`silkCurtainsOverlay${!ready ? " initializing" : ""}${opening ? " opening" : ""}${fading ? " fading" : ""}`}
       aria-label="Opening silk curtains revealing Vastra campaign"
     >
       <Canvas
@@ -336,7 +351,13 @@ export default function SilkCurtains({ onComplete }) {
           });
         }}
       >
-        <CurtainScene skipRef={skipRef} onDone={finish} isMobile={isMobile} />
+        <CurtainScene
+          skipRef={skipRef}
+          onReady={() => setReady(true)}
+          onOpening={() => setOpening(true)}
+          onDone={finish}
+          isMobile={isMobile}
+        />
       </Canvas>
 
       <div className="silkCurtainsBrand" aria-hidden="true">

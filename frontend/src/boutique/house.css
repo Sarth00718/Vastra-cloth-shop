@@ -110,6 +110,26 @@ dialog:has(.stack) {
   pointer-events: auto;
   transition: opacity 0.45s ease;
 }
+.silkCurtainsFallback,
+.silkCurtainsOverlay.initializing {
+  background:
+    linear-gradient(
+      90deg,
+      #370510 0%,
+      #6b0e21 16%,
+      #831329 30%,
+      #630d1e 45%,
+      #3b0611 49.4%,
+      #d9b363 49.5%,
+      #f0d696 50%,
+      #c59843 50.5%,
+      #3b0611 50.6%,
+      #630d1e 55%,
+      #831329 70%,
+      #6b0e21 84%,
+      #370510 100%
+    );
+}
 .silkCurtainsOverlay.fading {
   opacity: 0;
   pointer-events: none;
@@ -122,7 +142,7 @@ dialog:has(.stack) {
   justify-content: center;
   pointer-events: none;
   z-index: 2;
-  transition: opacity 0.35s ease;
+  transition: opacity 0.45s ease;
 }
 .silkCurtainsBrand span {
   font: 500 clamp(2.4rem, 6vw, 4.4rem)/1 var(--serif);
@@ -131,6 +151,7 @@ dialog:has(.stack) {
   color: #f4d89b;
   text-shadow: 0 4px 28px rgba(24, 3, 8, 0.75);
 }
+.silkCurtainsOverlay.opening .silkCurtainsBrand,
 .silkCurtainsOverlay.fading .silkCurtainsBrand {
   opacity: 0;
 }
